@@ -8,7 +8,7 @@ import { PODCAST_LISTEN, PODCAST_LIVE, topicTiles, topicTileTarget } from "./top
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 describe("topic tiles", () => {
-  it("sends Comics, Movies, and Tech to their pages and the other beats to the episode list", () => {
+  it("sends Comics, Movies, Tech, and Markets to their pages and Politics to the episode list", () => {
     assert.deepEqual(
       topicTiles.map((tile) => [tile.label, tile.href, tile.accessibleName]),
       [
@@ -16,15 +16,14 @@ describe("topic tiles", () => {
         ["Movies", "/movies", "Movies: see movies & TV we've discussed"],
         ["Tech", "/tech", "Tech: see products John and Dan recommend"],
         ["Politics", "/podcast#episodes", "Politics: see episodes"],
-        ["Markets", "/podcast#episodes", "Markets: see episodes"],
+        ["Markets", "/markets", "Markets: see market charts"],
       ],
     );
     assert.deepEqual(topicTileTarget(topicTiles[0]), { to: "/comic/collection" });
     assert.deepEqual(topicTileTarget(topicTiles[1]), { to: "/movies" });
     assert.deepEqual(topicTileTarget(topicTiles[2]), { to: "/tech" });
-    for (const tile of topicTiles.slice(3)) {
-      assert.deepEqual(topicTileTarget(tile), { to: "/podcast", hash: "episodes" });
-    }
+    assert.deepEqual(topicTileTarget(topicTiles[3]), { to: "/podcast", hash: "episodes" });
+    assert.deepEqual(topicTileTarget(topicTiles[4]), { to: "/markets" });
   });
 
   it("renders those same hrefs on the home page and the podcast page", () => {

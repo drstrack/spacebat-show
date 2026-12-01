@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as HostsRouteImport } from './routes/hosts'
 import { Route as ListenRouteImport } from './routes/listen'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MarketsRouteImport } from './routes/markets'
 import { Route as MerchRouteImport } from './routes/merch'
 import { Route as MoviesRouteImport } from './routes/movies'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -23,6 +24,7 @@ import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as TechRouteImport } from './routes/tech'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminChatRouteImport } from './routes/admin.chat'
+import { Route as AdminMarketsRouteImport } from './routes/admin.markets'
 import { Route as AdminMoviesRouteImport } from './routes/admin.movies'
 import { Route as AdminScheduleRouteImport } from './routes/admin.schedule'
 import { Route as AdminTechRouteImport } from './routes/admin.tech'
@@ -38,6 +40,8 @@ import { Route as ApiAlertsStatusRouteImport } from './routes/api/alerts/status'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiChatPresenceRouteImport } from './routes/api/chat/presence'
 import { Route as ApiChatUploadRouteImport } from './routes/api/chat/upload'
+import { Route as ApiMarketsDirectRouteImport } from './routes/api/markets/direct'
+import { Route as ApiMarketsUploadRouteImport } from './routes/api/markets/upload'
 import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
 import { Route as ApiMemorabiliaDirectRouteImport } from './routes/api/memorabilia/direct'
 import { Route as ApiMemorabiliaUploadRouteImport } from './routes/api/memorabilia/upload'
@@ -71,6 +75,11 @@ const ListenRoute = ListenRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketsRoute = MarketsRouteImport.update({
+  id: '/markets',
+  path: '/markets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MerchRoute = MerchRouteImport.update({
@@ -111,6 +120,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminChatRoute = AdminChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMarketsRoute = AdminMarketsRouteImport.update({
+  id: '/markets',
+  path: '/markets',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminMoviesRoute = AdminMoviesRouteImport.update({
@@ -188,6 +202,16 @@ const ApiChatUploadRoute = ApiChatUploadRouteImport.update({
   path: '/api/chat/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMarketsDirectRoute = ApiMarketsDirectRouteImport.update({
+  id: '/api/markets/direct',
+  path: '/api/markets/direct',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMarketsUploadRoute = ApiMarketsUploadRouteImport.update({
+  id: '/api/markets/upload',
+  path: '/api/markets/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMediaUploadRoute = ApiMediaUploadRouteImport.update({
   id: '/api/media/upload',
   path: '/api/media/upload',
@@ -216,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/hosts': typeof HostsRoute
   '/listen': typeof ListenRoute
   '/login': typeof LoginRoute
+  '/markets': typeof MarketsRoute
   '/merch': typeof MerchRoute
   '/movies': typeof MoviesRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -223,6 +248,7 @@ export interface FileRoutesByFullPath {
   '/subscribe': typeof SubscribeRoute
   '/tech': typeof TechRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/markets': typeof AdminMarketsRoute
   '/admin/movies': typeof AdminMoviesRoute
   '/admin/schedule': typeof AdminScheduleRoute
   '/admin/tech': typeof AdminTechRoute
@@ -239,6 +265,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
+  '/api/markets/direct': typeof ApiMarketsDirectRoute
+  '/api/markets/upload': typeof ApiMarketsUploadRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
   '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
@@ -250,6 +278,7 @@ export interface FileRoutesByTo {
   '/hosts': typeof HostsRoute
   '/listen': typeof ListenRoute
   '/login': typeof LoginRoute
+  '/markets': typeof MarketsRoute
   '/merch': typeof MerchRoute
   '/movies': typeof MoviesRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -257,6 +286,7 @@ export interface FileRoutesByTo {
   '/subscribe': typeof SubscribeRoute
   '/tech': typeof TechRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/markets': typeof AdminMarketsRoute
   '/admin/movies': typeof AdminMoviesRoute
   '/admin/schedule': typeof AdminScheduleRoute
   '/admin/tech': typeof AdminTechRoute
@@ -273,6 +303,8 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
+  '/api/markets/direct': typeof ApiMarketsDirectRoute
+  '/api/markets/upload': typeof ApiMarketsUploadRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
   '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
@@ -286,6 +318,7 @@ export interface FileRoutesById {
   '/hosts': typeof HostsRoute
   '/listen': typeof ListenRoute
   '/login': typeof LoginRoute
+  '/markets': typeof MarketsRoute
   '/merch': typeof MerchRoute
   '/movies': typeof MoviesRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -293,6 +326,7 @@ export interface FileRoutesById {
   '/subscribe': typeof SubscribeRoute
   '/tech': typeof TechRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/markets': typeof AdminMarketsRoute
   '/admin/movies': typeof AdminMoviesRoute
   '/admin/schedule': typeof AdminScheduleRoute
   '/admin/tech': typeof AdminTechRoute
@@ -309,6 +343,8 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
+  '/api/markets/direct': typeof ApiMarketsDirectRoute
+  '/api/markets/upload': typeof ApiMarketsUploadRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
   '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
@@ -323,6 +359,7 @@ export interface FileRouteTypes {
     | '/hosts'
     | '/listen'
     | '/login'
+    | '/markets'
     | '/merch'
     | '/movies'
     | '/reset-password'
@@ -330,6 +367,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/tech'
     | '/admin/chat'
+    | '/admin/markets'
     | '/admin/movies'
     | '/admin/schedule'
     | '/admin/tech'
@@ -346,6 +384,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
+    | '/api/markets/direct'
+    | '/api/markets/upload'
     | '/api/media/upload'
     | '/api/memorabilia/direct'
     | '/api/memorabilia/upload'
@@ -357,6 +397,7 @@ export interface FileRouteTypes {
     | '/hosts'
     | '/listen'
     | '/login'
+    | '/markets'
     | '/merch'
     | '/movies'
     | '/reset-password'
@@ -364,6 +405,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/tech'
     | '/admin/chat'
+    | '/admin/markets'
     | '/admin/movies'
     | '/admin/schedule'
     | '/admin/tech'
@@ -380,6 +422,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
+    | '/api/markets/direct'
+    | '/api/markets/upload'
     | '/api/media/upload'
     | '/api/memorabilia/direct'
     | '/api/memorabilia/upload'
@@ -392,6 +436,7 @@ export interface FileRouteTypes {
     | '/hosts'
     | '/listen'
     | '/login'
+    | '/markets'
     | '/merch'
     | '/movies'
     | '/reset-password'
@@ -399,6 +444,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/tech'
     | '/admin/chat'
+    | '/admin/markets'
     | '/admin/movies'
     | '/admin/schedule'
     | '/admin/tech'
@@ -415,6 +461,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
+    | '/api/markets/direct'
+    | '/api/markets/upload'
     | '/api/media/upload'
     | '/api/memorabilia/direct'
     | '/api/memorabilia/upload'
@@ -428,6 +476,7 @@ export interface RootRouteChildren {
   HostsRoute: typeof HostsRoute
   ListenRoute: typeof ListenRoute
   LoginRoute: typeof LoginRoute
+  MarketsRoute: typeof MarketsRoute
   MerchRoute: typeof MerchRoute
   MoviesRoute: typeof MoviesRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -446,6 +495,8 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiChatPresenceRoute: typeof ApiChatPresenceRoute
   ApiChatUploadRoute: typeof ApiChatUploadRoute
+  ApiMarketsDirectRoute: typeof ApiMarketsDirectRoute
+  ApiMarketsUploadRoute: typeof ApiMarketsUploadRoute
   ApiMediaUploadRoute: typeof ApiMediaUploadRoute
   ApiMemorabiliaDirectRoute: typeof ApiMemorabiliaDirectRoute
   ApiMemorabiliaUploadRoute: typeof ApiMemorabiliaUploadRoute
@@ -494,6 +545,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/markets': {
+      id: '/markets'
+      path: '/markets'
+      fullPath: '/markets'
+      preLoaderRoute: typeof MarketsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/merch': {
@@ -550,6 +608,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/admin/chat'
       preLoaderRoute: typeof AdminChatRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/markets': {
+      id: '/admin/markets'
+      path: '/markets'
+      fullPath: '/admin/markets'
+      preLoaderRoute: typeof AdminMarketsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/movies': {
@@ -657,6 +722,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/markets/direct': {
+      id: '/api/markets/direct'
+      path: '/api/markets/direct'
+      fullPath: '/api/markets/direct'
+      preLoaderRoute: typeof ApiMarketsDirectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/markets/upload': {
+      id: '/api/markets/upload'
+      path: '/api/markets/upload'
+      fullPath: '/api/markets/upload'
+      preLoaderRoute: typeof ApiMarketsUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/media/upload': {
       id: '/api/media/upload'
       path: '/api/media/upload'
@@ -690,6 +769,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminChatRoute: typeof AdminChatRoute
+  AdminMarketsRoute: typeof AdminMarketsRoute
   AdminMoviesRoute: typeof AdminMoviesRoute
   AdminScheduleRoute: typeof AdminScheduleRoute
   AdminTechRoute: typeof AdminTechRoute
@@ -698,6 +778,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminChatRoute: AdminChatRoute,
+  AdminMarketsRoute: AdminMarketsRoute,
   AdminMoviesRoute: AdminMoviesRoute,
   AdminScheduleRoute: AdminScheduleRoute,
   AdminTechRoute: AdminTechRoute,
@@ -713,6 +794,7 @@ const rootRouteChildren: RootRouteChildren = {
   HostsRoute: HostsRoute,
   ListenRoute: ListenRoute,
   LoginRoute: LoginRoute,
+  MarketsRoute: MarketsRoute,
   MerchRoute: MerchRoute,
   MoviesRoute: MoviesRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -731,6 +813,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiChatPresenceRoute: ApiChatPresenceRoute,
   ApiChatUploadRoute: ApiChatUploadRoute,
+  ApiMarketsDirectRoute: ApiMarketsDirectRoute,
+  ApiMarketsUploadRoute: ApiMarketsUploadRoute,
   ApiMediaUploadRoute: ApiMediaUploadRoute,
   ApiMemorabiliaDirectRoute: ApiMemorabiliaDirectRoute,
   ApiMemorabiliaUploadRoute: ApiMemorabiliaUploadRoute,
