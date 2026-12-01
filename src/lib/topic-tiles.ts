@@ -27,8 +27,8 @@ export const topicTiles = [
   {
     label: "Markets",
     image: "/images/ep-markets.webp",
-    href: "/podcast#episodes",
-    accessibleName: "Markets: see episodes",
+    href: "/markets",
+    accessibleName: "Markets: see market charts",
   },
 ] as const;
 
@@ -44,11 +44,12 @@ export const PODCAST_LIVE = {
 } as const;
 
 export function topicTileTarget(tile: TopicTile): {
-  to: "/comic/collection" | "/podcast" | "/movies" | "/tech";
+  to: "/comic/collection" | "/podcast" | "/movies" | "/tech" | "/markets";
   hash?: "episodes";
 } {
   if (tile.href === "/podcast#episodes") return { to: "/podcast", hash: "episodes" };
   if (tile.href === "/movies") return { to: "/movies" };
   if (tile.href === "/tech") return { to: "/tech" };
+  if (tile.href === "/markets") return { to: "/markets" };
   return { to: "/comic/collection" };
 }

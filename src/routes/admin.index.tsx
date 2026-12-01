@@ -88,6 +88,12 @@ function AdminPage() {
           Tech
         </Link>
         <Link
+          to="/admin/markets"
+          className="font-display text-2xl tracking-wide text-crimson hover:underline"
+        >
+          Markets
+        </Link>
+        <Link
           to="/admin/schedule"
           className="font-display text-2xl tracking-wide text-crimson hover:underline"
         >
