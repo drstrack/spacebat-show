@@ -11,12 +11,14 @@ import {
   MEMORABILIA_MAX_BYTES,
   MEMORABILIA_SIZE_ERROR,
   memorabiliaPathname,
+  parseFramePosition,
   type PublicFrame,
 } from "@/lib/memorabilia/frames";
 import {
   deleteMemorabilia,
   editMemorabiliaCaption,
   moveMemorabilia,
+  placeMemorabilia,
   recordMemorabilia,
   replaceMemorabilia,
 } from "@/lib/memorabilia/frames.functions";
@@ -60,7 +62,12 @@ function extensionFor(type: string, name: string): "jpg" | "png" | "gif" | "webp
   if (type === "image/png" || name.toLowerCase().endsWith(".png")) return "png";
   if (type === "image/webp" || name.toLowerCase().endsWith(".webp")) return "webp";
   if (type === "image/gif" || name.toLowerCase().endsWith(".gif")) return "gif";
-  if (type === "image/heic" || type === "image/heif" || /\.heic$/i.test(name) || /\.heif$/i.test(name)) {
+  if (
+    type === "image/heic" ||
+    type === "image/heif" ||
+    /\.heic$/i.test(name) ||
+    /\.heif$/i.test(name)
+  ) {
     return "heic";
   }
   return "jpg";
@@ -69,7 +76,11 @@ function extensionFor(type: string, name: string): "jpg" | "png" | "gif" | "webp
 async function prepareUpload(file: File): Promise<{ display: File; original: File | null }> {
   if (isHeic(file)) {
     const heic2any = (await import("heic2any")).default;
-    const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: HEIC_JPEG_QUALITY });
+    const converted = await heic2any({
+      blob: file,
+      toType: "image/jpeg",
+      quality: HEIC_JPEG_QUALITY,
+    });
     const blob = Array.isArray(converted) ? converted[0] : converted;
     if (!blob) throw new Error("Couldn't prepare that HEIC.");
     const stem = file.name.replace(/\.[^.]+$/, "") || "picture";
@@ -111,6 +122,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
   const replaceRef = useRef<HTMLInputElement>(null);
   const replaceId = useRef<string | null>(null);
   const [caption, setCaption] = useState("");
+  const [position, setPosition] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [pending, setPending] = useState<PublicFrame | null>(null);
@@ -135,6 +147,14 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
       setError(MEMORABILIA_SIZE_ERROR);
       return;
     }
+    const parsedPosition = parseFramePosition(position, {
+      max: frames.length + 1,
+      allowBlank: true,
+    });
+    if (!parsedPosition.ok) {
+      setError(parsedPosition.error);
+      return;
+    }
     setBusy("add");
     try {
       const prepared = await prepareUpload(picked);
@@ -148,16 +168,35 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
       }
       const size = await imageSize(prepared.display);
       try {
-        await uploadToBlob(prepared, caption, size);
+        await uploadToBlob(prepared, caption, size, parsedPosition.position);
       } catch (err) {
         if (!(await blobStoreIsOff(err))) throw err;
-        await uploadDirect(prepared, caption);
+        await uploadDirect(prepared, caption, undefined, parsedPosition.position);
       }
       setCaption("");
+      setPosition("");
       form.reset();
       await refresh();
     } catch (err) {
       setError(errorText(err, "Couldn't add that frame."));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function place(frame: PublicFrame, raw: string) {
+    setError("");
+    const parsed = parseFramePosition(raw, { max: frames.length });
+    if (!parsed.ok || parsed.position == null) {
+      setError(parsed.ok ? "Position # has to be a whole number." : parsed.error);
+      return;
+    }
+    setBusy(frame.id);
+    try {
+      await placeMemorabilia({ data: { id: Number(frame.id), position: parsed.position } });
+      await refresh();
+    } catch (err) {
+      setError(errorText(err, "Couldn't move that frame."));
     } finally {
       setBusy("");
     }
@@ -189,7 +228,10 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
     setBusy(frameId);
     try {
       const prepared = await prepareUpload(picked);
-      if (prepared.display.size > MEMORABILIA_MAX_BYTES || (prepared.original && prepared.original.size > MEMORABILIA_MAX_BYTES)) {
+      if (
+        prepared.display.size > MEMORABILIA_MAX_BYTES ||
+        (prepared.original && prepared.original.size > MEMORABILIA_MAX_BYTES)
+      ) {
         setError(MEMORABILIA_SIZE_ERROR);
         return;
       }
@@ -279,6 +321,23 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
             onChange={(event) => setCaption(event.target.value)}
           />
         </label>
+        <label className="block text-sm" htmlFor="memorabilia-position">
+          Position # <span className="text-muted">(optional)</span>
+          <Input
+            id="memorabilia-position"
+            name="position"
+            value={position}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={9}
+            aria-describedby="memorabilia-position-help"
+            className="mt-2"
+            onChange={(event) => setPosition(event.target.value)}
+          />
+        </label>
+        <p id="memorabilia-position-help" className="text-sm text-muted">
+          Leave blank to add at the end. 1 is the first frame.
+        </p>
         {error ? (
           <p className="text-sm text-crimson" role="alert">
             {error}
@@ -314,7 +373,10 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
                 <div className="min-w-0">
                   <p className="font-display text-2xl tracking-wide">Frame {index + 1}</p>
                   {editing === frame.id ? (
-                    <form className="mt-2 flex min-w-0 flex-wrap items-center gap-2" onSubmit={(event) => void saveCaption(event, frame)}>
+                    <form
+                      className="mt-2 flex min-w-0 flex-wrap items-center gap-2"
+                      onSubmit={(event) => void saveCaption(event, frame)}
+                    >
                       <Input
                         value={draft}
                         maxLength={CAPTION_MAX}
@@ -340,62 +402,100 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
                   )}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy === frame.id || index === 0}
-                  onClick={() => void move(frame, "earlier")}
-                >
-                  Earlier
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy === frame.id || index === frames.length - 1}
-                  onClick={() => void move(frame, "later")}
-                >
-                  Later
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy === frame.id}
-                  onClick={() => {
-                    replaceId.current = frame.id;
-                    replaceRef.current?.click();
+              <div className="flex flex-col gap-2">
+                <form
+                  className="flex items-center gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const field = event.currentTarget.elements.namedItem("position");
+                    const raw = field instanceof HTMLInputElement ? field.value : "";
+                    void place(frame, raw);
                   }}
                 >
-                  {busy === frame.id ? "Working" : "Replace"}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy === frame.id}
-                  onClick={() => {
-                    setError("");
-                    setDraft(frame.caption);
-                    setEditing(frame.id);
-                  }}
-                >
-                  Caption
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy === frame.id}
-                  onClick={() => {
-                    setError("");
-                    setPending(frame);
-                  }}
-                >
-                  Delete
-                </Button>
+                  <label
+                    className="flex items-center gap-2 text-sm"
+                    htmlFor={`memorabilia-position-${frame.id}`}
+                  >
+                    Position #
+                    <Input
+                      key={`${frame.id}-${index}`}
+                      id={`memorabilia-position-${frame.id}`}
+                      name="position"
+                      defaultValue={String(index + 1)}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={9}
+                      aria-label={`Position # for frame ${index + 1}`}
+                      className="h-10 w-20 px-2"
+                    />
+                  </label>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy === frame.id}
+                    aria-label={`Move frame ${index + 1}`}
+                  >
+                    Move
+                  </Button>
+                </form>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy === frame.id || index === 0}
+                    onClick={() => void move(frame, "earlier")}
+                  >
+                    Earlier
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy === frame.id || index === frames.length - 1}
+                    onClick={() => void move(frame, "later")}
+                  >
+                    Later
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy === frame.id}
+                    onClick={() => {
+                      replaceId.current = frame.id;
+                      replaceRef.current?.click();
+                    }}
+                  >
+                    {busy === frame.id ? "Working" : "Replace"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy === frame.id}
+                    onClick={() => {
+                      setError("");
+                      setDraft(frame.caption);
+                      setEditing(frame.id);
+                    }}
+                  >
+                    Caption
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy === frame.id}
+                    onClick={() => {
+                      setError("");
+                      setPending(frame);
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
               </div>
             </li>
           );
@@ -460,6 +560,7 @@ async function uploadToBlob(
   prepared: { display: File; original: File | null },
   caption: string,
   size: { width: number; height: number } | null,
+  position: number | null,
 ) {
   const stored = await sendPrepared(prepared, caption);
   await recordMemorabilia({
@@ -469,6 +570,7 @@ async function uploadToBlob(
       caption,
       width: size?.width,
       height: size?.height,
+      position,
     },
   });
 }
@@ -505,11 +607,13 @@ async function uploadDirect(
   prepared: { display: File; original: File | null },
   caption: string,
   frameId?: string,
+  position?: number | null,
 ) {
   const body = new FormData();
   body.set("file", prepared.display);
   body.set("caption", caption);
   if (frameId) body.set("frameId", frameId);
+  if (position != null) body.set("position", String(position));
   if (prepared.original) body.set("original", prepared.original);
   const headers = new Headers();
   const token = getBearerToken();

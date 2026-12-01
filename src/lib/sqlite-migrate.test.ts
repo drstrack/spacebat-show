@@ -181,7 +181,7 @@ describe("sqlite migrations", () => {
         frame?.alt_text,
         "A large blue-and-grey Batman statue on a Batcave-style base, with several small Batman busts around it, on a wooden coffee table.",
       );
-      assert.equal(Number(frame?.sort_order), 0);
+      assert.equal(Number(frame?.sort_order), 1);
       assert.equal(Number(frame?.width), 921);
       assert.equal(Number(frame?.height), 1038);
       const marker = await client.execute("select id, note from memorabilia_seed");
@@ -199,6 +199,39 @@ describe("sqlite migrations", () => {
       const markerAgain = await client.execute("select count(*) as n from memorabilia_seed");
       assert.equal(Number(markerAgain.rows[0]?.n), 1);
       assert.ok((await appliedNames(client)).includes("0011_memorabilia_frame_one.sql"));
+    } finally {
+      client.close();
+    }
+  });
+
+  it("renumbers memorabilia sort_order to 1..n without changing display order", async () => {
+    const client = memory();
+    try {
+      const files = migrationFiles();
+      await bootstrapSqliteSchema(client, files);
+      await client.execute(`
+        insert into memorabilia_frame (url, pathname, alt_text, caption, sort_order, created_ms)
+        values
+          ('/a', 'p-a', 'a', 'second', 5, 1),
+          ('/b', 'p-b', 'b', 'fourth', 5, 2),
+          ('/c', 'p-c', 'c', 'third', 4, 3)
+      `);
+      await client.execute({
+        sql: "delete from _migrations where name = ?",
+        args: ["0020_memorabilia_frame_position.sql"],
+      });
+      await bootstrapSqliteSchema(client, files);
+      const rows = await client.execute(
+        "select caption, sort_order from memorabilia_frame order by sort_order asc, id asc",
+      );
+      assert.deepEqual(
+        rows.rows.map((row) => row.caption),
+        ["Batman, on the Batcave base.", "third", "second", "fourth"],
+      );
+      assert.deepEqual(
+        rows.rows.map((row) => Number(row.sort_order)),
+        [1, 2, 3, 4],
+      );
     } finally {
       client.close();
     }

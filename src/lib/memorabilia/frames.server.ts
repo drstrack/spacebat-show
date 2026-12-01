@@ -25,6 +25,9 @@ import {
   MemorabiliaHttpError,
   MEMORABILIA_MAX_BYTES,
   movedIds,
+  orderAfterInsert,
+  orderAfterMove,
+  parseFramePosition,
   previousFrameFile,
   type PublicFrame,
   type StoredFrame,
@@ -205,11 +208,6 @@ function readDeclared(raw: string | null): {
   }
 }
 
-async function nextSort(sql: Sql): Promise<number> {
-  const existing = await sql<{ n: unknown }>`select count(*) as n from memorabilia_frame`;
-  return num(existing[0]?.n) + 1;
-}
-
 async function insertFrame(
   sql: Sql,
   input: {
@@ -222,29 +220,51 @@ async function insertFrame(
     userId: string;
     width: number | null;
     height: number | null;
+    /** 1-based display slot. Null appends. */
+    position: number | null;
   },
 ): Promise<void> {
-  const sort = await nextSort(sql);
-  await sql`
-    insert into memorabilia_frame
-      (url, pathname, original_url, original_pathname, alt_text, caption, sort_order, created_ms, created_by, width, height)
-    values (
-      ${input.url},
-      ${input.pathname},
-      ${input.originalUrl},
-      ${input.originalPathname},
-      ${input.alt},
-      ${input.caption},
-      ${sort},
-      ${Date.now()},
-      ${input.userId},
-      ${input.width},
-      ${input.height}
-    )
-  `;
+  await sql.transaction(async (tx) => {
+    const ids = await orderedIds(tx);
+    const max = ids.length + 1;
+    const requested = input.position == null ? max : input.position;
+    const parsed = parseFramePosition(requested, { max });
+    if (!parsed.ok || parsed.position == null) {
+      throw new MemorabiliaHttpError(
+        400,
+        parsed.ok ? "Position # has to be a whole number." : parsed.error,
+      );
+    }
+    // sort_order 0 is only visible inside this transaction. writeOrder
+    // assigns contiguous 1..n before commit, including the new id.
+    const inserted = await tx<{ id: unknown }>`
+      insert into memorabilia_frame
+        (url, pathname, original_url, original_pathname, alt_text, caption, sort_order, created_ms, created_by, width, height)
+      values (
+        ${input.url},
+        ${input.pathname},
+        ${input.originalUrl},
+        ${input.originalPathname},
+        ${input.alt},
+        ${input.caption},
+        ${0},
+        ${Date.now()},
+        ${input.userId},
+        ${input.width},
+        ${input.height}
+      )
+      returning id
+    `;
+    const newId = num(inserted[0]?.id);
+    const next = newId > 0 ? orderAfterInsert(ids, parsed.position, newId) : null;
+    if (!next) throw new MemorabiliaHttpError(500, "Couldn't store that picture.");
+    await writeOrder(tx, next);
+  });
 }
 
-async function lookupBlob(pathname: string): Promise<{ url: string; pathname: string; contentType: string; size: number }> {
+async function lookupBlob(
+  pathname: string,
+): Promise<{ url: string; pathname: string; contentType: string; size: number }> {
   const token = blobCredentials().token;
   if (!token) throw new MemorabiliaHttpError(503, "Uploads are off.");
   let meta: Awaited<ReturnType<typeof head>>;
@@ -254,7 +274,13 @@ async function lookupBlob(pathname: string): Promise<{ url: string; pathname: st
     throw new MemorabiliaHttpError(400, "That file isn't ready yet. Try again.");
   }
   const type = meta.contentType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-  if (!DISPLAYABLE.has(type) && type !== "image/heic" && type !== "image/heif" && !type.endsWith("heic-sequence") && !type.endsWith("heif-sequence")) {
+  if (
+    !DISPLAYABLE.has(type) &&
+    type !== "image/heic" &&
+    type !== "image/heif" &&
+    !type.endsWith("heic-sequence") &&
+    !type.endsWith("heif-sequence")
+  ) {
     throw new MemorabiliaHttpError(400, "That file type isn't allowed.");
   }
   if (meta.size <= 0 || meta.size > MEMORABILIA_MAX_BYTES) {
@@ -277,7 +303,10 @@ export async function handleMemorabiliaClientUpload(request: Request): Promise<R
   } catch {
     return json(400, "That file type isn't allowed.");
   }
-  if (!body || (body.type !== "blob.generate-client-token" && body.type !== "blob.upload-completed")) {
+  if (
+    !body ||
+    (body.type !== "blob.generate-client-token" && body.type !== "blob.upload-completed")
+  ) {
     return json(400, "That file type isn't allowed.");
   }
 
@@ -333,7 +362,8 @@ export async function handleMemorabiliaClientUpload(request: Request): Promise<R
   } catch (err) {
     if (err instanceof MemorabiliaHttpError) return json(err.status, err.message);
     if (err instanceof UnauthorizedError) return json(401, "Unauthorized");
-    const message = err instanceof Error && err.message ? err.message : "Couldn't upload that picture.";
+    const message =
+      err instanceof Error && err.message ? err.message : "Couldn't upload that picture.";
     console.error("memorabilia upload", message);
     return json(400, message);
   }
@@ -342,7 +372,14 @@ export async function handleMemorabiliaClientUpload(request: Request): Promise<R
 /** Admin-checked row write after the browser finishes a blob upload. */
 export async function recordMemorabiliaFrame(
   userId: string,
-  input: { pathname: string; originalPathname?: string; caption: string; width?: number | null; height?: number | null },
+  input: {
+    pathname: string;
+    originalPathname?: string;
+    caption: string;
+    width?: number | null;
+    height?: number | null;
+    position?: number | null;
+  },
 ): Promise<{ ok: true }> {
   const sql = await getSql();
   const role = await roleOf(sql, userId);
@@ -387,8 +424,10 @@ export async function recordMemorabiliaFrame(
       userId,
       width: input.width ?? null,
       height: input.height ?? null,
+      position: input.position ?? null,
     });
   } catch (err) {
+    if (err instanceof MemorabiliaHttpError) throw new Error(err.message);
     if (!isUniqueViolation(err)) throw err;
   }
   return { ok: true };
@@ -397,7 +436,13 @@ export async function recordMemorabiliaFrame(
 /** Swap the picture on an existing frame. Static files are never deleted. */
 export async function replaceMemorabiliaFrame(
   userId: string,
-  input: { id: number; pathname: string; originalPathname?: string; width?: number | null; height?: number | null },
+  input: {
+    id: number;
+    pathname: string;
+    originalPathname?: string;
+    width?: number | null;
+    height?: number | null;
+  },
 ): Promise<{ ok: true }> {
   const sql = await getSql();
   const role = await roleOf(sql, userId);
@@ -432,10 +477,10 @@ export async function replaceMemorabiliaFrame(
         height = ${input.height ?? null}
     where id = ${auth.id}
   `;
-  await forgetPreviousFiles([String(current.url), current.original_url ? String(current.original_url) : null], [
-    display.url,
-    originalUrl,
-  ]);
+  await forgetPreviousFiles(
+    [String(current.url), current.original_url ? String(current.original_url) : null],
+    [display.url, originalUrl],
+  );
   return { ok: true };
 }
 
@@ -460,7 +505,10 @@ export async function updateMemorabiliaCaption(
   return { ok: true };
 }
 
-async function forgetPreviousFiles(previous: readonly (string | null)[], next: readonly (string | null)[]): Promise<void> {
+async function forgetPreviousFiles(
+  previous: readonly (string | null)[],
+  next: readonly (string | null)[],
+): Promise<void> {
   const kept = new Set(next.filter((url): url is string => Boolean(url)));
   const host = blobHost();
   for (const url of previous) {
@@ -498,6 +546,21 @@ export async function saveDirectMemorabilia(request: Request): Promise<Response>
     if (!(file instanceof File)) return json(400, "Choose a picture.");
     const caption = cleanCaption(typeof captionField === "string" ? captionField : "");
     if (typeof caption !== "string") return json(400, caption.error);
+    const frameField = form.get("frameId");
+    const frameId = typeof frameField === "string" ? Number(frameField) : NaN;
+    const replacing = Number.isInteger(frameId) && frameId > 0;
+    let insertPosition: number | null = null;
+    if (!replacing) {
+      const positionField = form.get("position");
+      const parsedPosition = parseFramePosition(
+        typeof positionField === "string" ? positionField : null,
+        {
+          allowBlank: true,
+        },
+      );
+      if (!parsedPosition.ok) return json(400, parsedPosition.error);
+      insertPosition = parsedPosition.position;
+    }
     const stored = await storeCheckedFile(file);
     if (!stored.ok) return json(stored.status, stored.error);
     if (!DISPLAYABLE.has(stored.contentType)) return json(400, "That file type isn't allowed.");
@@ -512,9 +575,7 @@ export async function saveDirectMemorabilia(request: Request): Promise<Response>
       originalUrl = kept.url;
       originalPathname = kept.pathname;
     }
-    const frameField = form.get("frameId");
-    const frameId = typeof frameField === "string" ? Number(frameField) : NaN;
-    if (Number.isInteger(frameId) && frameId > 0) {
+    if (replacing) {
       const auth = authorizeFrameDelete({ signedIn: true, role, frameId: String(frameId) });
       if (!auth.ok) {
         await removeStored(stored.url).catch(() => undefined);
@@ -557,6 +618,7 @@ export async function saveDirectMemorabilia(request: Request): Promise<Response>
         userId,
         width: stored.width,
         height: stored.height,
+        position: insertPosition,
       });
     } catch (err) {
       await removeStored(stored.url).catch(() => undefined);
@@ -577,7 +639,14 @@ async function storeCheckedFile(
   file: File,
   options?: { preserve?: boolean },
 ): Promise<
-  | { ok: true; url: string; pathname: string; contentType: string; width: number | null; height: number | null }
+  | {
+      ok: true;
+      url: string;
+      pathname: string;
+      contentType: string;
+      width: number | null;
+      height: number | null;
+    }
   | { ok: false; status: number; error: string }
 > {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -630,8 +699,10 @@ export async function deleteMemorabiliaFrame(userId: string, frameId: number): P
   } catch {
     throw new Error("Couldn't delete that frame. Try again.");
   }
-  await sql`delete from memorabilia_frame where id = ${auth.id}`;
-  await writeOrder(sql, await orderedIds(sql));
+  await sql.transaction(async (tx) => {
+    await tx`delete from memorabilia_frame where id = ${auth.id}`;
+    await writeOrder(tx, await orderedIds(tx));
+  });
 }
 
 export async function moveMemorabiliaFrame(
@@ -648,8 +719,33 @@ export async function moveMemorabiliaFrame(
     direction,
   });
   if (!auth.ok) throw new Error(auth.error);
-  const ids = await orderedIds(sql);
-  const next = movedIds(ids, auth.id, auth.direction);
-  if (!next) return;
-  await writeOrder(sql, next);
+  await sql.transaction(async (tx) => {
+    const ids = await orderedIds(tx);
+    const next = movedIds(ids, auth.id, auth.direction);
+    if (!next) return;
+    await writeOrder(tx, next);
+  });
+}
+
+export async function placeMemorabiliaFrame(
+  userId: string,
+  frameId: number,
+  position: number,
+): Promise<void> {
+  const sql = await getSql();
+  const role = await roleOf(sql, userId);
+  const auth = authorizeFrameDelete({ signedIn: true, role, frameId: String(frameId) });
+  if (!auth.ok) throw new Error(auth.error);
+  await sql.transaction(async (tx) => {
+    const ids = await orderedIds(tx);
+    if (!ids.includes(auth.id)) throw new Error("That frame isn't on the page.");
+    const parsed = parseFramePosition(position, { max: ids.length });
+    if (!parsed.ok || parsed.position == null) {
+      throw new Error(parsed.ok ? "Position # has to be a whole number." : parsed.error);
+    }
+    const next = orderAfterMove(ids, auth.id, parsed.position);
+    if (!next) throw new Error("That frame isn't on the page.");
+    if (!next.changed) return;
+    await writeOrder(tx, next.ids);
+  });
 }

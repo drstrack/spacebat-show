@@ -23,6 +23,10 @@ import {
   memorabiliaFinalizeDecision,
   memorabiliaTokenDecision,
   movedIds,
+  framePositionMessage,
+  orderAfterInsert,
+  orderAfterMove,
+  parseFramePosition,
   imagePixelSize,
   previousFrameFile,
   renderComicSpread,
@@ -336,7 +340,9 @@ describe("memorabilia page", () => {
     assert.ok(
       head.meta.some(
         (tag) =>
-          "name" in tag && tag.name === "spacebat:og-image" && tag.content === COLLECTION_SHARE_FALLBACK.src,
+          "name" in tag &&
+          tag.name === "spacebat:og-image" &&
+          tag.content === COLLECTION_SHARE_FALLBACK.src,
       ),
     );
   });
@@ -476,10 +482,14 @@ describe("memorabilia page", () => {
       ),
     );
     assert.ok(
-      replaced.meta.some((tag) => "name" in tag && tag.name === "spacebat:og-image:width" && tag.content === "640"),
+      replaced.meta.some(
+        (tag) => "name" in tag && tag.name === "spacebat:og-image:width" && tag.content === "640",
+      ),
     );
     assert.ok(
-      replaced.meta.some((tag) => "name" in tag && tag.name === "spacebat:og-image:height" && tag.content === "480"),
+      replaced.meta.some(
+        (tag) => "name" in tag && tag.name === "spacebat:og-image:height" && tag.content === "480",
+      ),
     );
   });
 
@@ -488,6 +498,45 @@ describe("memorabilia page", () => {
     assert.deepEqual(movedIds([2, 5, 9], 5, "later"), [2, 9, 5]);
     assert.equal(movedIds([2, 5], 2, "earlier"), null);
     assert.equal(movedIds([2, 5], 5, "later"), null);
+  });
+
+  it("inserts a frame at 1, the middle, or count + 1, and appends when position is blank", () => {
+    const ids = [2, 5, 9];
+    const blank = parseFramePosition("  ", { allowBlank: true, max: ids.length + 1 });
+    assert.deepEqual(blank, { ok: true, position: null });
+    const appendAt = ids.length + 1;
+    assert.deepEqual(orderAfterInsert(ids, appendAt, 7), [2, 5, 9, 7]);
+    assert.deepEqual(orderAfterInsert(ids, 1, 7), [7, 2, 5, 9]);
+    assert.deepEqual(orderAfterInsert(ids, 2, 7), [2, 7, 5, 9]);
+    assert.deepEqual(orderAfterInsert(ids, ids.length + 1, 7), [2, 5, 9, 7]);
+    assert.deepEqual(orderAfterInsert([], 1, 7), [7]);
+    assert.equal(orderAfterInsert(ids, 0, 7), null);
+    assert.equal(orderAfterInsert(ids, ids.length + 2, 7), null);
+    assert.equal(orderAfterInsert(ids, 2, 5), null);
+  });
+
+  it("moves a frame earlier or later, leaves the same position alone, and refuses a bad position", () => {
+    const ids = [1, 2, 3, 4, 5];
+    assert.deepEqual(orderAfterMove(ids, 5, 2), { ids: [1, 5, 2, 3, 4], changed: true });
+    assert.deepEqual(orderAfterMove(ids, 2, 4), { ids: [1, 3, 4, 2, 5], changed: true });
+    assert.deepEqual(orderAfterMove(ids, 1, 1), { ids: [1, 2, 3, 4, 5], changed: false });
+    assert.deepEqual(orderAfterMove(ids, 5, 5), { ids: [1, 2, 3, 4, 5], changed: false });
+    assert.equal(orderAfterMove(ids, 9, 1), null);
+    assert.equal(orderAfterMove(ids, 5, 0), null);
+    assert.equal(orderAfterMove(ids, 5, 6), null);
+
+    assert.deepEqual(parseFramePosition(2, { max: ids.length }), { ok: true, position: 2 });
+    assert.deepEqual(parseFramePosition("2", { max: ids.length }), { ok: true, position: 2 });
+    for (const raw of [0, "0", 1.5, "1.5", "2.0", "01", 99999, "99999", "abc", ""]) {
+      const parsed = parseFramePosition(raw, { max: ids.length });
+      assert.equal(parsed.ok, false, String(raw));
+      if (!parsed.ok) assert.equal(parsed.error, framePositionMessage(ids.length));
+    }
+    const open = parseFramePosition(99999);
+    assert.equal(open.ok, true);
+    if (open.ok) assert.equal(open.position, 99999);
+    const blank = parseFramePosition(null, { allowBlank: true });
+    assert.deepEqual(blank, { ok: true, position: null });
   });
 
   it("keeps captions short", () => {

@@ -125,7 +125,8 @@ export function altForUpload(caption: string): string {
 
 function sniffHeic(bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;
-  if (bytes[4] !== 0x66 || bytes[5] !== 0x74 || bytes[6] !== 0x79 || bytes[7] !== 0x70) return false;
+  if (bytes[4] !== 0x66 || bytes[5] !== 0x74 || bytes[6] !== 0x79 || bytes[7] !== 0x70)
+    return false;
   const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
   return [
     "heic",
@@ -218,7 +219,9 @@ export function classifyMemorabiliaImage(
     declared === "application/octet-stream" ||
     declared === sniffed.contentType ||
     (sniffed.extension === "heic" &&
-      (declared === "image/heif" || declared === "image/heic-sequence" || declared === "image/heif-sequence"));
+      (declared === "image/heif" ||
+        declared === "image/heic-sequence" ||
+        declared === "image/heif-sequence"));
   if (!declaredOk) return { ok: false, error: UPLOAD_MISMATCH_ERROR };
   return { ok: true, contentType: sniffed.contentType, extension: sniffed.extension };
 }
@@ -361,7 +364,8 @@ function jpegPixelSize(bytes: Uint8Array): { width: number; height: number } | n
     }
     const length = ((bytes[index + 2] ?? 0) << 8) + (bytes[index + 3] ?? 0);
     if (length < 2 || index + 2 + length > bytes.length) return null;
-    const startOfFrame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+    const startOfFrame =
+      marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
     if (startOfFrame) {
       const height = ((bytes[index + 5] ?? 0) << 8) + (bytes[index + 6] ?? 0);
       const width = ((bytes[index + 7] ?? 0) << 8) + (bytes[index + 8] ?? 0);
@@ -392,7 +396,8 @@ function readUint32(bytes: Uint8Array, offset: number): number {
 }
 
 export function framePixelSize(value: unknown): number | null {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 20_000) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 20_000)
+    return null;
   return value;
 }
 
@@ -477,7 +482,9 @@ export function renderComicSpread(frames: readonly PublicFrame[]): string {
     .join("");
 }
 
-export function collectionHeadMeta(first?: { src: string; width?: number; height?: number } | null) {
+export function collectionHeadMeta(
+  first?: { src: string; width?: number; height?: number } | null,
+) {
   const src = first?.src || COLLECTION_SHARE_FALLBACK.src;
   const width = first?.src ? first.width : COLLECTION_SHARE_FALLBACK.width;
   const height = first?.src ? first.height : COLLECTION_SHARE_FALLBACK.height;
@@ -489,7 +496,8 @@ export function collectionHeadMeta(first?: { src: string; width?: number; height
     { name: "spacebat:og-image", content: src },
   ];
   if (width && width > 0) meta.push({ name: "spacebat:og-image:width", content: String(width) });
-  if (height && height > 0) meta.push({ name: "spacebat:og-image:height", content: String(height) });
+  if (height && height > 0)
+    meta.push({ name: "spacebat:og-image:height", content: String(height) });
   meta.push({ name: "spacebat:og-url", content: COLLECTION_URL });
   return { meta };
 }
@@ -592,4 +600,77 @@ export function movedIds(
   copy.splice(index, 1);
   copy.splice(next, 0, item);
   return copy;
+}
+
+/** Crew copy when Position # is blank, not a whole number, or out of range. */
+export function framePositionMessage(max?: number): string {
+  if (max == null || !Number.isInteger(max) || max < 1) {
+    return "Position # has to be a whole number.";
+  }
+  return `Position # has to be a whole number from 1 to ${max}.`;
+}
+
+/**
+ * Position # is the 1-based slot in the current display order.
+ * Blank appends when `allowBlank` is set. `max` is the last legal slot:
+ * the frame count for a move, or count + 1 for an insert.
+ */
+export function parseFramePosition(
+  raw: unknown,
+  options?: { max?: number; allowBlank?: boolean },
+): { ok: true; position: number | null } | { ok: false; error: string } {
+  const message = framePositionMessage(options?.max);
+  if (raw == null || (typeof raw === "string" && raw.trim() === "")) {
+    return options?.allowBlank ? { ok: true, position: null } : { ok: false, error: message };
+  }
+  const text = positionToken(raw);
+  if (text == null || !/^(0|[1-9]\d{0,8})$/.test(text)) return { ok: false, error: message };
+  const position = Number(text);
+  const max = options?.max;
+  if (position < 1 || (max != null && position > max)) return { ok: false, error: message };
+  return { ok: true, position };
+}
+
+function positionToken(raw: unknown): string | null {
+  if (typeof raw === "number") {
+    if (!Number.isSafeInteger(raw) || raw < 0) return null;
+    return String(raw);
+  }
+  if (typeof raw !== "string") return null;
+  return raw.trim();
+}
+
+/** Ids after inserting `newId` at a 1-based position. Null when that slot is outside 1..count+1. */
+export function orderAfterInsert(
+  ids: readonly number[],
+  position: number,
+  newId: number,
+): number[] | null {
+  if (!Number.isInteger(position) || position < 1 || position > ids.length + 1) return null;
+  if (!Number.isInteger(newId) || newId <= 0 || ids.includes(newId)) return null;
+  const next = ids.slice();
+  next.splice(position - 1, 0, newId);
+  return next;
+}
+
+/**
+ * Ids after moving `id` to a 1-based position.
+ * Null when `id` is missing or the position is outside 1..count.
+ * The frame's current position is a no-op (`changed: false`).
+ */
+export function orderAfterMove(
+  ids: readonly number[],
+  id: number,
+  position: number,
+): { ids: number[]; changed: boolean } | null {
+  const index = ids.indexOf(id);
+  if (index < 0) return null;
+  if (!Number.isInteger(position) || position < 1 || position > ids.length) return null;
+  if (index === position - 1) return { ids: ids.slice(), changed: false };
+  const next = ids.slice();
+  const item = next[index];
+  if (item == null) return null;
+  next.splice(index, 1);
+  next.splice(position - 1, 0, item);
+  return { ids: next, changed: true };
 }
