@@ -471,13 +471,18 @@ export function renderComicSpread(frames: readonly PublicFrame[]): string {
   return frames
     .map((frame, index) => {
       const splash = index === 0 ? " comic-panel-splash" : "";
+      const linkClass = index === 0 ? "comic-frame-link comic-frame-splash" : "comic-frame-link";
+      const width = framePixelSize(frame.width);
+      const height = framePixelSize(frame.height);
       const dims =
-        frame.width && frame.height ? ` width="${frame.width}" height="${frame.height}"` : "";
+        width && height
+          ? ` width="${width}" height="${height}" style="aspect-ratio: ${width} / ${height}"`
+          : "";
       const caption = frame.caption
         ? `<figcaption class="comic-caption">${escapeHtml(frame.caption)}</figcaption>`
         : "";
       const src = escapeHtml(frame.src);
-      return `<a class="comic-frame-link" href="${src}" target="_blank" rel="noopener"><figure class="comic-panel${splash}" data-testid="${index === 0 ? "comic-frame-1" : "comic-frame"}"><img src="${src}" alt="${escapeHtml(frame.alt)}"${dims} loading="lazy" decoding="async" />${caption}</figure></a>`;
+      return `<a class="${linkClass}" href="${src}" target="_blank" rel="noopener"><figure class="comic-panel${splash}" data-testid="${index === 0 ? "comic-frame-1" : "comic-frame"}"><img src="${src}" alt="${escapeHtml(frame.alt)}"${dims} loading="lazy" decoding="async" />${caption}</figure></a>`;
     })
     .join("");
 }

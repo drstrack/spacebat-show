@@ -113,13 +113,27 @@
     box-shadow: 3px 3px 0 0 var(--color-ink);
   }
   .comic-page {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.85rem;
+    /* Pack frames down the column, then across. A grid row would stretch a
+       short frame to its taller neighbor and leave paper under the caption. */
+    column-count: 1;
+    column-gap: 0.85rem;
     border: 4px solid var(--color-ink);
     background: var(--color-ivory);
     box-shadow: 6px 6px 0 0 var(--color-ink);
     padding: 0.85rem;
+  }
+  .comic-page > .comic-frame-link {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0 0 0.85rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+  }
+  .comic-page > .comic-frame-link:last-child {
+    margin-bottom: 0;
   }
   .comic-panel {
     display: flex;
@@ -136,9 +150,11 @@
     color: inherit;
     text-decoration: none;
   }
-  .comic-panel-splash {
-    justify-self: center;
-    width: min(100%, 40rem);
+  .comic-page .comic-panel {
+    width: 100%;
+    height: auto;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
   .comic-frame-link:focus-visible .comic-panel {
     outline: 3px solid var(--color-crimson);
@@ -169,6 +185,17 @@
     object-fit: contain;
     object-position: center center;
     background: var(--color-paper);
+  }
+  /* Collection only. A full-width box plus max-height letterboxes with cream
+     bars. The frame stays on the photo's own ratio, at the column width. */
+  .comic-page .comic-panel img {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+    background: transparent;
   }
   .comic-panel-splash img {
     max-height: none;
@@ -272,12 +299,21 @@
 
 @media (min-width: 768px) {
   .comic-page {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 1rem;
+    column-count: 2;
+    column-gap: 1rem;
     padding: 1rem;
   }
-  .comic-panel-splash {
-    grid-column: 1 / -1;
+  .comic-page > .comic-frame-link {
+    margin-bottom: 1rem;
+  }
+  .comic-page > .comic-frame-link:last-child {
+    margin-bottom: 0;
+  }
+  .comic-page > .comic-frame-splash {
+    column-span: all;
+    width: min(100%, 40rem);
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 

@@ -323,6 +323,8 @@ describe("memorabilia page", () => {
     assert.match(html, /Batman, on the Batcave base\./);
     assert.match(html, /width="921"/);
     assert.match(html, /height="1038"/);
+    assert.match(html, /style="aspect-ratio: 921 \/ 1038"/);
+    assert.match(html, /class="comic-frame-link comic-frame-splash"/);
     assert.match(html, new RegExp(`href="${frameOne.src}"`));
     assert.match(html, /target="_blank"/);
     assert.doesNotMatch(html, /type="file"|Add a frame|Delete/);
@@ -368,7 +370,36 @@ describe("memorabilia page", () => {
     const html = renderComicSpread(admin.frames);
     assert.match(html, /comic-frame-1/);
     assert.match(html, /Bust/);
-    assert.doesNotMatch(html.split("comic-frame-1")[1] ?? "", /comic-panel-splash/);
+    const afterSplash = html.split("comic-frame-1")[1] ?? "";
+    assert.doesNotMatch(afterSplash, /comic-panel-splash/);
+    assert.doesNotMatch(afterSplash, /comic-frame-splash/);
+    assert.equal(html.match(/aspect-ratio/g)?.length, 1);
+    const unsized = renderComicSpread([
+      {
+        id: "8",
+        src: "/memorabilia/frame-01-batman-statue-v2.jpg",
+        alt: "Plain",
+        caption: "Plain",
+      },
+    ]);
+    assert.doesNotMatch(unsized, /aspect-ratio|width=|height=/);
+  });
+
+  it("scopes the hug-the-photo layout to the collection wall", () => {
+    const css = readFileSync(join(root, "src/styles.css"), "utf8");
+    assert.match(css, /\.comic-page\s*\{[^}]*column-count:\s*1/);
+    assert.match(css, /\.comic-page\s*>\s*\.comic-frame-link\s*\{[^}]*break-inside:\s*avoid/);
+    assert.match(css, /\.comic-page\s+\.comic-panel\s+img\s*\{[^}]*max-height:\s*none/);
+    assert.match(
+      css,
+      /@media \(min-width: 768px\)\s*\{[^}]*\.comic-page\s*\{[^}]*column-count:\s*2/,
+    );
+    assert.match(css, /\.comic-page\s*>\s*\.comic-frame-splash\s*\{[^}]*column-span:\s*all/);
+    assert.match(css, /\.media-shot\s*\{[^}]*aspect-ratio:\s*2\s*\/\s*3/);
+    const poster = css.slice(css.indexOf(".comic-panel img.media-shot-img"));
+    assert.match(poster, /height:\s*100%/);
+    assert.match(poster, /max-height:\s*none/);
+    assert.equal(poster.slice(0, 80).includes(".comic-page"), false);
   });
 
   it("drops a picture that is not on the blob host and escapes captions", () => {
