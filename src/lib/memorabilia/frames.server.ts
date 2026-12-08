@@ -10,11 +10,18 @@ import { dbSource, getSql, type Sql } from "@/lib/db";
 import { stripLocationMetadata } from "@/lib/memorabilia/gps";
 import {
   altForUpload,
+  assembleFrames,
   authorizeFrameDelete,
   authorizeFrameMove,
+  captionLikePattern,
+  captionMatches,
   classifyMemorabiliaImage,
   cleanCaption,
-  collectionPageModel,
+  collectionCountSql,
+  collectionFilteredIndexSql,
+  collectionFrameAtSql,
+  collectionMatchCountSql,
+  collectionSliceSql,
   framePixelSize,
   imagePixelSize,
   LOCAL_UPLOAD_SRC,
@@ -29,8 +36,11 @@ import {
   orderAfterMove,
   parseFramePosition,
   previousFrameFile,
+  readCollectionSearch,
+  resolveCollectionWindow,
+  type CollectionPer,
+  type CollectionQuery,
   type PublicFrame,
-  type StoredFrame,
 } from "@/lib/memorabilia/frames";
 
 const UPLOAD_DIR = join(process.cwd(), "public", "memorabilia", "uploads");
@@ -67,51 +77,162 @@ async function roleOf(sql: Sql, userId: string): Promise<string | null> {
   return rows[0]?.role ?? null;
 }
 
-async function readRows(sql: Sql): Promise<StoredFrame[]> {
-  const rows = await sql<FrameRow>`
-    select id, url, alt_text, caption, width, height
-    from memorabilia_frame
-    order by sort_order asc, id asc
-  `;
-  const stored: StoredFrame[] = [];
-  for (const row of rows) {
-    const id = num(row.id);
-    if (id <= 0) continue;
-    const width = framePixelSize(num(row.width));
-    const height = framePixelSize(num(row.height));
-    stored.push({
-      id,
-      src: String(row.url ?? ""),
-      alt: String(row.alt_text ?? ""),
-      caption: String(row.caption ?? ""),
-      width: width ?? undefined,
-      height: height ?? undefined,
-    });
-  }
-  return stored;
+export type CollectionPageData = {
+  frames: PublicFrame[];
+  canManage: boolean;
+  /** Frames in the whole collection, before the caption filter. */
+  total: number;
+  /** Frames that match the caption filter. */
+  matchCount: number;
+  page: number;
+  pageCount: number;
+  per: CollectionPer;
+  q: string;
+  start: number;
+  end: number;
+  /** Page the URL asked for, before clamping. */
+  requestedPage: number;
+  share: { src: string; width?: number; height?: number } | null;
+};
+
+type CountRow = { n: unknown };
+type SlotRow = FrameRow & { slot: unknown };
+type LocatedRow = { id: unknown; caption: string; slot: unknown };
+
+async function run<T>(sql: Sql, statement: { text: string; params: unknown[] }): Promise<T[]> {
+  return sql.query<T>(statement.text, statement.params);
+}
+
+function placedFrame(row: SlotRow, host: string | null): PublicFrame | null {
+  const id = num(row.id);
+  const position = num(row.slot);
+  if (id <= 0 || position <= 0) return null;
+  const width = framePixelSize(num(row.width));
+  const height = framePixelSize(num(row.height));
+  const [frame] = assembleFrames(
+    [
+      {
+        id,
+        src: String(row.url ?? ""),
+        alt: String(row.alt_text ?? ""),
+        caption: String(row.caption ?? ""),
+        width: width ?? undefined,
+        height: height ?? undefined,
+      },
+    ],
+    host,
+  );
+  if (!frame) return null;
+  return { ...frame, position };
 }
 
 /**
- * Public list plus the crew flag. A database problem returns an empty wall
- * and hides the upload desk.
+ * One page of the wall, plus the total count. The browser only receives the
+ * frames on this page. A database problem returns an empty wall and hides
+ * the upload desk.
  */
-export async function loadCollectionPage(): Promise<{ frames: PublicFrame[]; canManage: boolean }> {
+export async function loadCollectionPage(input?: CollectionQuery): Promise<CollectionPageData> {
+  const query = readCollectionSearch(input ?? {});
   const session = await getSessionUser();
-  let role: string | null = null;
-  let rows: StoredFrame[] = [];
+  const empty = emptyCollectionPage(query, false);
   try {
     const sql = await getSql();
-    if (session) role = await roleOf(sql, session.id);
-    rows = await readRows(sql);
+    const like = captionLikePattern(query.q);
+    const host = blobHost();
+    const [role, totalRows, matchRows, shareRows] = await Promise.all([
+      session ? roleOf(sql, session.id) : Promise.resolve(null),
+      run<CountRow>(sql, collectionCountSql()),
+      like ? run<CountRow>(sql, collectionMatchCountSql(like)) : Promise.resolve(null),
+      sql<FrameRow>`
+        select id, url, alt_text, caption, width, height
+        from memorabilia_frame
+        order by sort_order asc, id asc
+        limit 1
+      `,
+    ]);
+    const total = num(totalRows[0]?.n);
+    const matchCount = matchRows ? num(matchRows[0]?.n) : total;
+    const window = resolveCollectionWindow(matchCount, query.page, query.per);
+    const limit = window.end > 0 ? window.end - window.start + 1 : 0;
+    const pageRows =
+      limit > 0
+        ? await run<SlotRow>(sql, collectionSliceSql({ like, limit, offset: window.offset }))
+        : [];
+    const frames = pageRows
+      .map((row) => placedFrame(row, host))
+      .filter((frame): frame is PublicFrame => frame != null);
+    const shareFrame = shareRows[0] ? placedFrame({ ...shareRows[0], slot: 1 }, host) : null;
+    return {
+      frames,
+      canManage: memorabiliaAdminDecision({ signedIn: Boolean(session), role }).ok,
+      total,
+      matchCount,
+      page: window.page,
+      pageCount: window.pageCount,
+      per: query.per,
+      q: query.q,
+      start: window.start,
+      end: window.end,
+      requestedPage: query.page,
+      share: shareFrame
+        ? { src: shareFrame.src, width: shareFrame.width, height: shareFrame.height }
+        : null,
+    };
   } catch (err) {
     console.error("memorabilia list", err instanceof Error ? err.message : "error");
+    return empty;
   }
-  return collectionPageModel({
-    rows,
-    signedIn: Boolean(session),
-    role,
-    blobHost: blobHost(),
-  });
+}
+
+function emptyCollectionPage(query: CollectionQuery, canManage: boolean): CollectionPageData {
+  const window = resolveCollectionWindow(0, query.page, query.per);
+  return {
+    frames: [],
+    canManage,
+    total: 0,
+    matchCount: 0,
+    page: window.page,
+    pageCount: window.pageCount,
+    per: query.per,
+    q: query.q,
+    start: 0,
+    end: 0,
+    requestedPage: query.page,
+    share: null,
+  };
+}
+
+/**
+ * Page that holds a collection slot after a move or insert.
+ * `matchIndex` is the 1-based index in the filtered list, or null when the
+ * caption does not match and the search should be cleared.
+ */
+export async function locateCollectionFrame(input: {
+  position: number;
+  q: string;
+  per: CollectionPer;
+}): Promise<{
+  position: number;
+  matchIndex: number | null;
+  total: number;
+  matchCount: number;
+} | null> {
+  const position = num(input.position);
+  if (!Number.isInteger(position) || position < 1) return null;
+  const sql = await getSql();
+  const located = (await run<LocatedRow>(sql, collectionFrameAtSql(position)))[0];
+  if (!located || num(located.slot) !== position) return null;
+  const total = num((await run<CountRow>(sql, collectionCountSql()))[0]?.n);
+  const like = captionLikePattern(input.q);
+  if (!like) return { position, matchIndex: position, total, matchCount: total };
+  const matches = captionMatches(String(located.caption ?? ""), input.q);
+  const matchCount = num((await run<CountRow>(sql, collectionMatchCountSql(like)))[0]?.n);
+  if (!matches) return { position, matchIndex: null, total, matchCount };
+  const matchIndex = num(
+    (await run<CountRow>(sql, collectionFilteredIndexSql(position, like)))[0]?.n,
+  );
+  if (matchIndex < 1) return { position, matchIndex: null, total, matchCount };
+  return { position, matchIndex, total, matchCount };
 }
 
 /**

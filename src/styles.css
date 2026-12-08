@@ -38,8 +38,7 @@
 
   body {
     background-color: var(--color-bg);
-    background-image:
-      radial-gradient(circle, rgb(20 20 20 / 0.16) 0.7px, transparent 0.8px);
+    background-image: radial-gradient(circle, rgb(20 20 20 / 0.16) 0.7px, transparent 0.8px);
     background-size: 7px 7px;
     color: var(--color-fg);
     font-family: var(--font-sans);
@@ -294,6 +293,10 @@
     font-size: 1.35rem;
     line-height: 1.15;
     letter-spacing: 0.04em;
+  }
+  .comic-index {
+    margin-right: 0.4rem;
+    color: var(--color-crimson);
   }
   /* Markets charts. One column, full width. The frame hugs the picture's own
      ratio. No fixed 2/3 or 16/9 box, and no paper fill inside the border. */

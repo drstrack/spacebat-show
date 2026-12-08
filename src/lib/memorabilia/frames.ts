@@ -49,6 +49,11 @@ export type PublicFrame = {
   caption: string;
   width?: number;
   height?: number;
+  /**
+   * 1-based slot in the full collection order (sort_order, then id).
+   * Page 2 of 12 starts at 13. Admin Position # uses the same slot.
+   */
+  position?: number;
 };
 
 export type StoredFrame = {
@@ -466,23 +471,362 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Comic-page markup for the public spread. Captions and urls are escaped. */
+/** Page sizes that fill 1, 2, 3, and 4 columns without a short last row. */
+export const COLLECTION_PER_OPTIONS = [12, 24, 48, "all"] as const;
+
+export type CollectionPer = (typeof COLLECTION_PER_OPTIONS)[number];
+
+export const COLLECTION_DEFAULT_PER = 12 satisfies CollectionPer;
+
+/** Pause before a caption search writes the URL, so each keystroke is not its own history entry. */
+export const COLLECTION_SEARCH_DEBOUNCE_MS = 300;
+
+/** Hard cap before the real page count is known. Larger values still clamp after the count loads. */
+const COLLECTION_PAGE_CAP = 100_000;
+
+/** Search params with defaults omitted so `/comic/collection` stays clean. */
+export type CollectionSearch = {
+  page?: number;
+  per?: Exclude<CollectionPer, 12>;
+  q?: string;
+};
+
+/** Normalized query the loader and the database both see. */
+export type CollectionQuery = {
+  page: number;
+  per: CollectionPer;
+  q: string;
+};
+
+export type CollectionWindow = {
+  page: number;
+  pageCount: number;
+  pageSize: number;
+  offset: number;
+  /** 1-based inclusive index in the filtered list. 0 when nothing matches. */
+  start: number;
+  end: number;
+};
+
+export function parseCollectionPer(raw: unknown): CollectionPer {
+  if (typeof raw === "string" && raw.trim().toLowerCase() === "all") return "all";
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  if (text === "12") return 12;
+  if (text === "24") return 24;
+  if (text === "48") return 48;
+  return COLLECTION_DEFAULT_PER;
+}
+
+/** 1-based collection slot. Null when the value is blank or not a whole number. */
+export function parseCollectionSlot(raw: unknown): number | null {
+  const text =
+    typeof raw === "number" && Number.isInteger(raw)
+      ? String(raw)
+      : typeof raw === "string"
+        ? raw.trim()
+        : "";
+  if (!/^[1-9]\d{0,8}$/.test(text)) return null;
+  const slot = Number(text);
+  if (!Number.isSafeInteger(slot)) return null;
+  return slot;
+}
+
+export function parseCollectionPage(raw: unknown): number {
+  const text =
+    typeof raw === "number" && Number.isFinite(raw)
+      ? String(raw)
+      : typeof raw === "string"
+        ? raw.trim()
+        : "";
+  if (!/^[1-9]\d*$/.test(text)) return 1;
+  const page = Number(text);
+  if (!Number.isSafeInteger(page) || page < 1) return 1;
+  return Math.min(page, COLLECTION_PAGE_CAP);
+}
+
+export function parseCollectionQuery(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  let cleaned = "";
+  for (const char of raw) {
+    const code = char.codePointAt(0) ?? 0;
+    const control = code <= 31 || code === 127;
+    const bidi = (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
+    if (!control && !bidi) cleaned += char;
+  }
+  return cleaned.trim().slice(0, CAPTION_MAX);
+}
+
+export function readCollectionSearch(search: {
+  page?: unknown;
+  per?: unknown;
+  q?: unknown;
+}): CollectionQuery {
+  return {
+    page: parseCollectionPage(search.page),
+    per: parseCollectionPer(search.per),
+    q: parseCollectionQuery(search.q),
+  };
+}
+
+export function writeCollectionSearch(query: CollectionQuery): CollectionSearch {
+  const normalized = readCollectionSearch(query);
+  const search: CollectionSearch = {};
+  if (normalized.page > 1) search.page = normalized.page;
+  if (normalized.per !== COLLECTION_DEFAULT_PER) search.per = normalized.per;
+  if (normalized.q) search.q = normalized.q;
+  return search;
+}
+
+export function validateCollectionSearch(search: Record<string, unknown>): CollectionSearch {
+  return writeCollectionSearch(readCollectionSearch(search));
+}
+
+/** Clamp page into range. `per=all` is a single page that holds every match. */
+export function resolveCollectionWindow(
+  total: number,
+  page: number,
+  per: CollectionPer,
+): CollectionWindow {
+  const safeTotal = Number.isInteger(total) && total > 0 ? total : 0;
+  const requested = parseCollectionPage(page);
+  if (per === "all") {
+    return {
+      page: 1,
+      pageCount: safeTotal > 0 ? 1 : 0,
+      pageSize: safeTotal,
+      offset: 0,
+      start: safeTotal > 0 ? 1 : 0,
+      end: safeTotal,
+    };
+  }
+  const pageSize = per;
+  const pageCount = safeTotal === 0 ? 0 : Math.ceil(safeTotal / pageSize);
+  const clamped = pageCount === 0 ? 1 : Math.min(requested, pageCount);
+  const offset = pageCount === 0 ? 0 : (clamped - 1) * pageSize;
+  const start = safeTotal === 0 ? 0 : offset + 1;
+  const end = safeTotal === 0 ? 0 : Math.min(offset + pageSize, safeTotal);
+  return { page: clamped, pageCount, pageSize, offset, start, end };
+}
+
+export function collectionShowing(start: number, end: number, total: number): string {
+  if (total <= 0 || start <= 0 || end < start) return "Showing 0 of 0";
+  return `Showing ${start}-${end} of ${total}`;
+}
+
+/** Page that contains a 1-based slot, after clamping to the real page count. */
+export function pageForPosition(position: number, per: CollectionPer, total: number): number {
+  if (per === "all") return 1;
+  if (!Number.isInteger(position) || position < 1) return 1;
+  return resolveCollectionWindow(total, Math.ceil(position / per), per).page;
+}
+
+/**
+ * Keep the first visible match on screen when the page size changes.
+ * All jumps to the only page, which still contains that match.
+ */
+export function pageAfterPerChange(input: {
+  page: number;
+  from: CollectionPer;
+  to: CollectionPer;
+  total: number;
+}): number {
+  if (input.to === "all") return 1;
+  const current = resolveCollectionWindow(input.total, input.page, input.from);
+  const first = current.start > 0 ? current.start : 1;
+  return pageForPosition(first, input.to, input.total);
+}
+
+/**
+ * Where to land after a crew edit.
+ * Reveal follows the frame: its filtered page when the caption still matches,
+ * otherwise the full-collection page with the search cleared.
+ * Stay keeps the current filter and lets the window clamp.
+ */
+export function adminCollectionTarget(input: {
+  action: "stay" | "reveal";
+  per: CollectionPer;
+  total: number;
+  matchCount: number;
+  q: string;
+  matchIndex: number | null;
+  position: number;
+  currentPage: number;
+}): { page: number; q: string } {
+  if (input.action === "stay") {
+    const count = input.q ? input.matchCount : input.total;
+    return {
+      q: input.q,
+      page: resolveCollectionWindow(count, input.currentPage, input.per).page,
+    };
+  }
+  if (input.q && input.matchIndex != null && input.matchIndex >= 1) {
+    return {
+      q: input.q,
+      page: pageForPosition(input.matchIndex, input.per, input.matchCount),
+    };
+  }
+  return {
+    q: "",
+    page: pageForPosition(input.position, input.per, input.total),
+  };
+}
+
+/** Compact page list: first, last, and the pages around the current one. */
+export function collectionPageNumbers(page: number, pageCount: number): Array<number | "ellipsis"> {
+  if (!Number.isInteger(pageCount) || pageCount <= 0) return [];
+  const current = Math.min(Math.max(parseCollectionPage(page), 1), pageCount);
+  if (pageCount <= 7) return Array.from({ length: pageCount }, (_, index) => index + 1);
+  const wanted = [1, pageCount, current - 1, current, current + 1].filter(
+    (n) => n >= 1 && n <= pageCount,
+  );
+  const unique = [...new Set(wanted)].sort((a, b) => a - b);
+  const out: Array<number | "ellipsis"> = [];
+  let previous = 0;
+  for (const n of unique) {
+    if (previous > 0 && n - previous > 1) out.push("ellipsis");
+    out.push(n);
+    previous = n;
+  }
+  return out;
+}
+
+export function captionMatches(caption: string, query: string): boolean {
+  const needle = parseCollectionQuery(query).toLowerCase();
+  if (!needle) return true;
+  return caption.toLowerCase().includes(needle);
+}
+
+/**
+ * `LIKE` pattern with `!` as the escape character, so a caption search for
+ * `100%` does not match every row. Null means "no filter".
+ */
+export function captionLikePattern(query: string): string | null {
+  const needle = parseCollectionQuery(query).toLowerCase();
+  if (!needle) return null;
+  return `%${needle.replace(/[!%_]/g, (char) => `!${char}`)}%`;
+}
+
+const RANKED_FRAMES =
+  "select id, url, alt_text, caption, width, height, row_number() over (order by sort_order asc, id asc) as slot from memorabilia_frame";
+
+const RANKED_SLOTS =
+  "select id, caption, row_number() over (order by sort_order asc, id asc) as slot from memorabilia_frame";
+
+export function collectionCountSql(): { text: string; params: unknown[] } {
+  return { text: "select count(*) as n from memorabilia_frame", params: [] };
+}
+
+export function collectionMatchCountSql(like: string): { text: string; params: unknown[] } {
+  return {
+    text: "select count(*) as n from memorabilia_frame where lower(caption) like $1 escape '!'",
+    params: [like],
+  };
+}
+
+/** One page of frames. `like` null is the unfiltered wall. */
+export function collectionSliceSql(input: { like: string | null; limit: number; offset: number }): {
+  text: string;
+  params: unknown[];
+} {
+  if (input.like) {
+    return {
+      text: `select id, url, alt_text, caption, width, height, slot from (${RANKED_FRAMES}) ranked where lower(caption) like $1 escape '!' order by slot asc limit $2 offset $3`,
+      params: [input.like, input.limit, input.offset],
+    };
+  }
+  return {
+    text: `select id, url, alt_text, caption, width, height, slot from (${RANKED_FRAMES}) ranked order by slot asc limit $1 offset $2`,
+    params: [input.limit, input.offset],
+  };
+}
+
+export function collectionFrameAtSql(position: number): { text: string; params: unknown[] } {
+  return {
+    text: `select id, caption, slot from (${RANKED_SLOTS}) ranked where slot = $1`,
+    params: [position],
+  };
+}
+
+export function collectionFilteredIndexSql(
+  position: number,
+  like: string,
+): { text: string; params: unknown[] } {
+  return {
+    text: `select count(*) as n from (${RANKED_SLOTS}) ranked where slot <= $1 and lower(caption) like $2 escape '!'`,
+    params: [position, like],
+  };
+}
+
+export type CollectionSlice<T> = {
+  items: Array<T & { position: number }>;
+  total: number;
+  matchCount: number;
+  query: CollectionQuery;
+  requestedPage: number;
+  window: CollectionWindow;
+};
+
+/** In-memory twin of the SQL slice. Positions stay the full-collection slots. */
+export function paginateFrames<T extends { caption: string }>(
+  frames: readonly T[],
+  query: { page?: unknown; per?: unknown; q?: unknown },
+): CollectionSlice<T> {
+  const normalized = readCollectionSearch(query);
+  const placed = frames.map((frame, index) => ({ ...frame, position: index + 1 }));
+  const matched = normalized.q
+    ? placed.filter((frame) => captionMatches(frame.caption, normalized.q))
+    : placed;
+  const window = resolveCollectionWindow(matched.length, normalized.page, normalized.per);
+  const items = window.end > 0 ? matched.slice(window.offset, window.offset + window.pageSize) : [];
+  return {
+    items,
+    total: frames.length,
+    matchCount: matched.length,
+    query: normalized,
+    requestedPage: normalized.page,
+    window,
+  };
+}
+
+/**
+ * Images the browser should fetch immediately.
+ * The wall is 1 column, then 2 from 768px. A splash frame spans both columns,
+ * so the first row under it is the next frame plus the top of the second column.
+ * Without a splash, that row is the first frame and the top of the second column.
+ */
+export function eagerFrameIndexes(count: number, splash: boolean): number[] {
+  if (count <= 0) return [];
+  const eager = new Set<number>([0]);
+  const start = splash ? 1 : 0;
+  const rest = count - start;
+  if (splash && start < count) eager.add(start);
+  if (rest > 1) {
+    const topOfSecond = start + Math.ceil(rest / 2);
+    if (topOfSecond < count) eager.add(topOfSecond);
+  }
+  return [...eager].sort((a, b) => a - b);
+}
+
+/** Comic-page markup for one page of the spread. Captions and urls are escaped. */
 export function renderComicSpread(frames: readonly PublicFrame[]): string {
+  const splash = frames.length > 0 && (frames[0]?.position ?? 1) === 1;
+  const eager = new Set(eagerFrameIndexes(frames.length, splash));
   return frames
     .map((frame, index) => {
-      const splash = index === 0 ? " comic-panel-splash" : "";
-      const linkClass = index === 0 ? "comic-frame-link comic-frame-splash" : "comic-frame-link";
+      const position = frame.position ?? index + 1;
+      const isSplash = position === 1;
+      const splashClass = isSplash ? " comic-panel-splash" : "";
+      const linkClass = isSplash ? "comic-frame-link comic-frame-splash" : "comic-frame-link";
       const width = framePixelSize(frame.width);
       const height = framePixelSize(frame.height);
       const dims =
         width && height
           ? ` width="${width}" height="${height}" style="aspect-ratio: ${width} / ${height}"`
           : "";
-      const caption = frame.caption
-        ? `<figcaption class="comic-caption">${escapeHtml(frame.caption)}</figcaption>`
-        : "";
+      const caption = frame.caption ? escapeHtml(frame.caption) : "";
       const src = escapeHtml(frame.src);
-      return `<a class="${linkClass}" href="${src}" target="_blank" rel="noopener"><figure class="comic-panel${splash}" data-testid="${index === 0 ? "comic-frame-1" : "comic-frame"}"><img src="${src}" alt="${escapeHtml(frame.alt)}"${dims} loading="lazy" decoding="async" />${caption}</figure></a>`;
+      const loading = eager.has(index) ? "eager" : "lazy";
+      return `<a class="${linkClass}" href="${src}" target="_blank" rel="noopener"><figure class="comic-panel${splashClass}" data-position="${position}" data-testid="${position === 1 ? "comic-frame-1" : "comic-frame"}"><img src="${src}" alt="${escapeHtml(frame.alt)}"${dims} loading="${loading}" decoding="async" /><figcaption class="comic-caption"><span class="comic-index">#${position}</span>${caption}</figcaption></figure></a>`;
     })
     .join("");
 }

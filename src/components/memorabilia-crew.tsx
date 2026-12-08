@@ -1,5 +1,4 @@
 import { upload } from "@vercel/blob/client";
-import { useRouter } from "@tanstack/react-router";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -7,16 +6,19 @@ import { Input } from "@/components/ui/input";
 import { getBearerToken } from "@/lib/auth/client";
 import { stripLocationMetadata } from "@/lib/memorabilia/gps";
 import {
+  adminCollectionTarget,
   CAPTION_MAX,
   MEMORABILIA_MAX_BYTES,
   MEMORABILIA_SIZE_ERROR,
   memorabiliaPathname,
   parseFramePosition,
+  type CollectionPer,
   type PublicFrame,
 } from "@/lib/memorabilia/frames";
 import {
   deleteMemorabilia,
   editMemorabiliaCaption,
+  locateMemorabilia,
   moveMemorabilia,
   placeMemorabilia,
   recordMemorabilia,
@@ -117,8 +119,17 @@ async function imageSize(file: File): Promise<{ width: number; height: number } 
   }
 }
 
-export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) {
-  const router = useRouter();
+export function MemorabiliaCrew({
+  frames,
+  total,
+  query,
+  onNavigate,
+}: {
+  frames: readonly PublicFrame[];
+  total: number;
+  query: { page: number; per: CollectionPer; q: string };
+  onNavigate: (next: { page: number; q: string }) => Promise<void>;
+}) {
   const replaceRef = useRef<HTMLInputElement>(null);
   const replaceId = useRef<string | null>(null);
   const [caption, setCaption] = useState("");
@@ -129,8 +140,30 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
-  async function refresh() {
-    await router.invalidate();
+  async function stay() {
+    await onNavigate({ page: query.page, q: query.q });
+  }
+
+  async function reveal(position: number) {
+    let next = { page: query.page, q: query.q };
+    try {
+      const found = await locateMemorabilia({
+        data: { position, q: query.q, per: query.per },
+      });
+      next = adminCollectionTarget({
+        action: "reveal",
+        per: query.per,
+        total: found.total,
+        matchCount: found.matchCount,
+        q: query.q,
+        matchIndex: found.matchIndex,
+        position: found.position,
+        currentPage: query.page,
+      });
+    } catch {
+      next = { page: query.page, q: query.q };
+    }
+    await onNavigate(next);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -148,7 +181,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
       return;
     }
     const parsedPosition = parseFramePosition(position, {
-      max: frames.length + 1,
+      max: total + 1,
       allowBlank: true,
     });
     if (!parsedPosition.ok) {
@@ -176,7 +209,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
       setCaption("");
       setPosition("");
       form.reset();
-      await refresh();
+      await reveal(parsedPosition.position ?? total + 1);
     } catch (err) {
       setError(errorText(err, "Couldn't add that frame."));
     } finally {
@@ -186,7 +219,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
 
   async function place(frame: PublicFrame, raw: string) {
     setError("");
-    const parsed = parseFramePosition(raw, { max: frames.length });
+    const parsed = parseFramePosition(raw, { max: total });
     if (!parsed.ok || parsed.position == null) {
       setError(parsed.ok ? "Position # has to be a whole number." : parsed.error);
       return;
@@ -194,7 +227,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
     setBusy(frame.id);
     try {
       await placeMemorabilia({ data: { id: Number(frame.id), position: parsed.position } });
-      await refresh();
+      await reveal(parsed.position);
     } catch (err) {
       setError(errorText(err, "Couldn't move that frame."));
     } finally {
@@ -207,7 +240,8 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
     setBusy(frame.id);
     try {
       await moveMemorabilia({ data: { id: Number(frame.id), direction } });
-      await refresh();
+      const slot = frame.position ?? 1;
+      await reveal(direction === "earlier" ? slot - 1 : slot + 1);
     } catch (err) {
       setError(errorText(err, "Couldn't move that frame."));
     } finally {
@@ -252,7 +286,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
         if (!(await blobStoreIsOff(err))) throw err;
         await uploadDirect(prepared, frame?.caption ?? "", frameId);
       }
-      await refresh();
+      await stay();
     } catch (err) {
       setError(errorText(err, "Couldn't replace that picture."));
     } finally {
@@ -267,7 +301,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
     try {
       await editMemorabiliaCaption({ data: { id: Number(frame.id), caption: draft } });
       setEditing(null);
-      await refresh();
+      await stay();
     } catch (err) {
       setError(errorText(err, "Couldn't save that caption."));
     } finally {
@@ -283,7 +317,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
     try {
       await deleteMemorabilia({ data: { id: Number(frame.id) } });
       setPending(null);
-      await refresh();
+      await stay();
     } catch (err) {
       setError(errorText(err, "Couldn't delete that frame."));
     } finally {
@@ -357,8 +391,12 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
         onChange={(event) => void onReplace(event)}
       />
       <h3 className="mt-8 font-display text-3xl tracking-wide">On the wall</h3>
+      <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+        Position # is the slot in the whole collection. This list is the frames on the current page.
+      </p>
       <ul className="mt-3 border-t-4 border-ink">
         {frames.map((frame, index) => {
+          const slot = frame.position ?? index + 1;
           return (
             <li
               key={frame.id}
@@ -368,10 +406,12 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
                 <img
                   src={frame.src}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="h-16 w-12 shrink-0 border-4 border-ink bg-ivory object-contain"
                 />
                 <div className="min-w-0">
-                  <p className="font-display text-2xl tracking-wide">Frame {index + 1}</p>
+                  <p className="font-display text-2xl tracking-wide">Frame {slot}</p>
                   {editing === frame.id ? (
                     <form
                       className="mt-2 flex min-w-0 flex-wrap items-center gap-2"
@@ -380,7 +420,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
                       <Input
                         value={draft}
                         maxLength={CAPTION_MAX}
-                        aria-label={`Caption for frame ${index + 1}`}
+                        aria-label={`Caption for frame ${slot}`}
                         className="min-w-0 flex-1"
                         onChange={(event) => setDraft(event.target.value)}
                       />
@@ -418,14 +458,14 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
                   >
                     Position #
                     <Input
-                      key={`${frame.id}-${index}`}
+                      key={`${frame.id}-${slot}`}
                       id={`memorabilia-position-${frame.id}`}
                       name="position"
-                      defaultValue={String(index + 1)}
+                      defaultValue={String(slot)}
                       inputMode="numeric"
                       autoComplete="off"
                       maxLength={9}
-                      aria-label={`Position # for frame ${index + 1}`}
+                      aria-label={`Position # for frame ${slot}`}
                       className="h-10 w-20 px-2"
                     />
                   </label>
@@ -434,7 +474,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
                     size="sm"
                     variant="secondary"
                     disabled={busy === frame.id}
-                    aria-label={`Move frame ${index + 1}`}
+                    aria-label={`Move frame ${slot}`}
                   >
                     Move
                   </Button>
@@ -444,7 +484,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
                     type="button"
                     size="sm"
                     variant="secondary"
-                    disabled={busy === frame.id || index === 0}
+                    disabled={busy === frame.id || slot === 1}
                     onClick={() => void move(frame, "earlier")}
                   >
                     Earlier
@@ -453,7 +493,7 @@ export function MemorabiliaCrew({ frames }: { frames: readonly PublicFrame[] }) 
                     type="button"
                     size="sm"
                     variant="ghost"
-                    disabled={busy === frame.id || index === frames.length - 1}
+                    disabled={busy === frame.id || slot === total}
                     onClick={() => void move(frame, "later")}
                   >
                     Later
