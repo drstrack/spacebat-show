@@ -4,11 +4,14 @@ import {
   cleanCaption,
   framePixelSize,
   MEMORABILIA_PATH,
+  parseCollectionSlot,
   parseFramePosition,
+  readCollectionSearch,
 } from "@/lib/memorabilia/frames";
 import {
   deleteMemorabiliaFrame,
   loadCollectionPage,
+  locateCollectionFrame,
   moveMemorabiliaFrame,
   placeMemorabiliaFrame,
   recordMemorabiliaFrame,
@@ -16,9 +19,26 @@ import {
   updateMemorabiliaCaption,
 } from "@/lib/memorabilia/frames.server";
 
-export const loadMemorabilia = createServerFn({ method: "GET" }).handler(async () =>
-  loadCollectionPage(),
-);
+export const loadMemorabilia = createServerFn({ method: "GET" })
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    return readCollectionSearch(raw);
+  })
+  .handler(async ({ data }) => loadCollectionPage(data));
+
+export const locateMemorabilia = createServerFn({ method: "GET" })
+  .validator((input: unknown) => {
+    const raw = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+    const position = parseCollectionSlot(raw.position);
+    if (position == null) throw new Error("That frame isn't on the page.");
+    const query = readCollectionSearch(raw);
+    return { position, q: query.q, per: query.per };
+  })
+  .handler(async ({ data }) => {
+    const found = await locateCollectionFrame(data);
+    if (!found) throw new Error("That frame isn't on the page.");
+    return found;
+  });
 
 function readPixels(input: { width?: unknown; height?: unknown }): {
   width: number | null;

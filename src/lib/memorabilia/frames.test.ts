@@ -4,13 +4,23 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { UPLOAD_TYPE_ERROR } from "../chat/uploads.ts";
+import { createClient } from "@libsql/client";
+import { bindLibsql } from "../sql-bind.ts";
 import {
   acceptMemorabiliaUpload,
+  adminCollectionTarget,
   authorizeFrameDelete,
   CAPTION_MAX,
+  captionLikePattern,
   cleanCaption,
+  collectionCountSql,
+  collectionFrameAtSql,
   collectionHeadMeta,
+  collectionMatchCountSql,
   collectionPageModel,
+  collectionPageNumbers,
+  collectionShowing,
+  collectionSliceSql,
   COLLECTION_DESCRIPTION,
   COLLECTION_INTRO,
   COLLECTION_PAGE_TITLE,
@@ -26,11 +36,18 @@ import {
   framePositionMessage,
   orderAfterInsert,
   orderAfterMove,
+  pageAfterPerChange,
+  paginateFrames,
   parseFramePosition,
   imagePixelSize,
   previousFrameFile,
+  readCollectionSearch,
   renderComicSpread,
+  resolveCollectionWindow,
+  validateCollectionSearch,
+  writeCollectionSearch,
   COLLECTION_SHARE_FALLBACK,
+  type PublicFrame,
 } from "./frames.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -317,8 +334,10 @@ describe("memorabilia page", () => {
     assert.match(html, /data-testid="comic-frame-1"/);
     assert.match(html, /class="comic-panel comic-panel-splash"/);
     assert.match(html, new RegExp(`src="${frameOne.src}"`));
-    assert.match(html, /loading="lazy"/);
+    assert.match(html, /loading="eager"/);
+    assert.doesNotMatch(html, /loading="lazy"/);
     assert.match(html, /decoding="async"/);
+    assert.match(html, /class="comic-index">#1</);
     assert.match(html, new RegExp(`alt="${frameOne.alt}"`));
     assert.match(html, /Batman, on the Batcave base\./);
     assert.match(html, /width="921"/);
@@ -574,5 +593,291 @@ describe("memorabilia page", () => {
     assert.equal(cleanCaption("  hello \n there "), "hello  there");
     const long = cleanCaption("a".repeat(CAPTION_MAX + 1));
     assert.equal(typeof long === "string", false);
+  });
+});
+
+describe("collection pages", () => {
+  function wall(count: number, captionAt?: (index: number) => string): PublicFrame[] {
+    return Array.from({ length: count }, (_, index) => ({
+      id: String(index + 1),
+      src: "/memorabilia/frame-01-batman-statue-v2.jpg",
+      alt: `Piece ${index + 1}`,
+      caption: captionAt?.(index) ?? `Piece ${index + 1}`,
+      width: 100,
+      height: 80,
+    }));
+  }
+
+  it("clamps page, page size, and caption search into the url", () => {
+    assert.deepEqual(validateCollectionSearch({ page: "2", per: "24", q: "  Batman  " }), {
+      page: 2,
+      per: 24,
+      q: "Batman",
+    });
+    assert.deepEqual(validateCollectionSearch({ page: "0", per: "nope", q: "   " }), {});
+    assert.deepEqual(validateCollectionSearch({ page: -4, per: "ALL", q: "bat" }), {
+      per: "all",
+      q: "bat",
+    });
+    assert.deepEqual(readCollectionSearch(validateCollectionSearch({ page: "foo", per: 12 })), {
+      page: 1,
+      per: 12,
+      q: "",
+    });
+    const roundTrip = readCollectionSearch(
+      validateCollectionSearch({ page: "3", per: "48", q: "robin" }),
+    );
+    assert.deepEqual(roundTrip, { page: 3, per: 48, q: "robin" });
+    assert.deepEqual(writeCollectionSearch(roundTrip), { page: 3, per: 48, q: "robin" });
+    assert.equal(readCollectionSearch({ page: "100000000" }).page, 100_000);
+  });
+
+  it("pages 124 frames at 12, with continuous positions and a clamped last page", () => {
+    const page = paginateFrames(wall(124), { page: 2, per: 12, q: "" });
+    assert.equal(page.matchCount, 124);
+    assert.equal(page.total, 124);
+    assert.equal(page.window.pageCount, 11);
+    assert.deepEqual(
+      page.items.map((frame) => frame.position),
+      [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+    );
+    assert.equal(
+      collectionShowing(page.window.start, page.window.end, page.matchCount),
+      "Showing 13-24 of 124",
+    );
+    const last = paginateFrames(wall(124), { page: 99, per: 12 });
+    assert.equal(last.window.page, 11);
+    assert.equal(last.requestedPage, 99);
+    assert.equal(last.items[0]?.position, 121);
+    assert.equal(last.items.at(-1)?.position, 124);
+    const all = paginateFrames(wall(124), { page: 4, per: "all" });
+    assert.equal(all.window.page, 1);
+    assert.equal(all.items.length, 124);
+    assert.equal(all.items[12]?.position, 13);
+    assert.deepEqual(resolveCollectionWindow(0, 3, 12), {
+      page: 1,
+      pageCount: 0,
+      pageSize: 12,
+      offset: 0,
+      start: 0,
+      end: 0,
+    });
+  });
+
+  it("filters captions without renumbering collection slots, and resets the window", () => {
+    const frames = wall(20, (index) =>
+      index === 0 || index === 14 ? "Batman statue" : `Other ${index + 1}`,
+    );
+    const matched = paginateFrames(frames, { page: 5, per: 12, q: "batman" });
+    assert.equal(matched.matchCount, 2);
+    assert.deepEqual(
+      matched.items.map((frame) => frame.position),
+      [1, 15],
+    );
+    assert.equal(matched.window.page, 1);
+    assert.equal(
+      collectionShowing(matched.window.start, matched.window.end, matched.matchCount),
+      "Showing 1-2 of 2",
+    );
+    assert.equal(paginateFrames(frames, { q: "nope" }).matchCount, 0);
+    assert.equal(captionLikePattern("100%"), "%100!%%");
+    assert.equal(captionLikePattern("a_b"), "%a!_b%");
+    assert.equal(captionLikePattern("hello!"), "%hello!!%");
+    assert.equal(captionLikePattern("  "), null);
+  });
+
+  it("builds a compact page list and keeps the first match when the page size changes", () => {
+    assert.deepEqual(collectionPageNumbers(1, 11), [1, 2, "ellipsis", 11]);
+    assert.deepEqual(collectionPageNumbers(6, 11), [1, "ellipsis", 5, 6, 7, "ellipsis", 11]);
+    assert.deepEqual(collectionPageNumbers(10, 11), [1, "ellipsis", 9, 10, 11]);
+    assert.deepEqual(collectionPageNumbers(2, 6), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(collectionPageNumbers(1, 0), []);
+    assert.equal(pageAfterPerChange({ page: 5, from: 12, to: 24, total: 124 }), 3);
+    assert.equal(pageAfterPerChange({ page: 2, from: 12, to: "all", total: 124 }), 1);
+    assert.equal(pageAfterPerChange({ page: 1, from: "all", to: 48, total: 124 }), 1);
+  });
+
+  it("sends an admin edit to the page that now holds the frame", () => {
+    assert.deepEqual(
+      adminCollectionTarget({
+        action: "reveal",
+        per: 12,
+        total: 124,
+        matchCount: 124,
+        q: "",
+        matchIndex: 13,
+        position: 13,
+        currentPage: 1,
+      }),
+      { page: 2, q: "" },
+    );
+    assert.deepEqual(
+      adminCollectionTarget({
+        action: "reveal",
+        per: 12,
+        total: 124,
+        matchCount: 3,
+        q: "batman",
+        matchIndex: null,
+        position: 50,
+        currentPage: 1,
+      }),
+      { page: 5, q: "" },
+    );
+    assert.deepEqual(
+      adminCollectionTarget({
+        action: "reveal",
+        per: 12,
+        total: 124,
+        matchCount: 30,
+        q: "batman",
+        matchIndex: 13,
+        position: 50,
+        currentPage: 1,
+      }),
+      { page: 2, q: "batman" },
+    );
+    assert.deepEqual(
+      adminCollectionTarget({
+        action: "stay",
+        per: 12,
+        total: 120,
+        matchCount: 120,
+        q: "",
+        matchIndex: null,
+        position: 1,
+        currentPage: 11,
+      }),
+      { page: 10, q: "" },
+    );
+    assert.deepEqual(
+      adminCollectionTarget({
+        action: "reveal",
+        per: "all",
+        total: 124,
+        matchCount: 124,
+        q: "",
+        matchIndex: 50,
+        position: 50,
+        currentPage: 1,
+      }),
+      { page: 1, q: "" },
+    );
+  });
+
+  it("eager-loads the first row and keeps collection numbers on later pages", () => {
+    const first = renderComicSpread(paginateFrames(wall(12), { per: 12 }).items);
+    assert.match(first, /data-position="1"/);
+    assert.match(first, /comic-panel-splash/);
+    assert.match(first, /class="comic-index">#1</);
+    const loads = [...first.matchAll(/loading="(eager|lazy)"/g)].map((match) => match[1]);
+    assert.deepEqual(loads, [
+      "eager",
+      "eager",
+      "lazy",
+      "lazy",
+      "lazy",
+      "lazy",
+      "lazy",
+      "eager",
+      "lazy",
+      "lazy",
+      "lazy",
+      "lazy",
+    ]);
+    assert.equal(first.match(/decoding="async"/g)?.length, 12);
+    const second = renderComicSpread(paginateFrames(wall(124), { page: 2, per: 12 }).items);
+    assert.match(second, /data-position="13"/);
+    assert.match(second, /class="comic-index">#13</);
+    assert.doesNotMatch(second, /comic-panel-splash|comic-frame-splash|comic-frame-1/);
+    const secondLoads = [...second.matchAll(/loading="(eager|lazy)"/g)].map((match) => match[1]);
+    assert.equal(secondLoads[0], "eager");
+    assert.equal(secondLoads[6], "eager");
+    assert.equal(secondLoads.filter((loading) => loading === "eager").length, 2);
+    assert.match(second, /href="\/memorabilia\/frame-01-batman-statue-v2\.jpg"/);
+    assert.match(second, /width=|aspect-ratio/);
+  });
+
+  it("limits the sql page to the requested rows and keeps slot numbers", async () => {
+    const client = createClient({ url: ":memory:" });
+    try {
+      await client.execute(`
+        create table memorabilia_frame (
+          id integer primary key,
+          url text not null,
+          alt_text text not null,
+          caption text not null,
+          width integer,
+          height integer,
+          sort_order integer not null
+        )
+      `);
+      for (let slot = 1; slot <= 30; slot += 1) {
+        const caption =
+          slot === 1
+            ? "Batman statue"
+            : slot === 5
+              ? "100% complete"
+              : slot === 8
+                ? "a_b mark"
+                : slot === 9
+                  ? "axb"
+                  : `Piece ${slot}`;
+        await client.execute({
+          sql: "insert into memorabilia_frame (id, url, alt_text, caption, width, height, sort_order) values (?, ?, ?, ?, ?, ?, ?)",
+          args: [
+            slot,
+            "/memorabilia/frame-01-batman-statue-v2.jpg",
+            caption,
+            caption,
+            10,
+            20,
+            slot,
+          ],
+        });
+      }
+      const count = bindLibsql(collectionCountSql().text, collectionCountSql().params);
+      const counted = await client.execute(count);
+      assert.equal(Number(counted.rows[0]?.n), 30);
+      const window = resolveCollectionWindow(30, 2, 12);
+      const slice = collectionSliceSql({
+        like: null,
+        limit: window.end - window.start + 1,
+        offset: window.offset,
+      });
+      assert.match(slice.text, /limit \$1 offset \$2/);
+      const page = await client.execute(bindLibsql(slice.text, slice.params));
+      assert.deepEqual(
+        page.rows.map((row) => Number(row.slot)),
+        [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+      );
+      const like = captionLikePattern("batman");
+      assert.ok(like);
+      const matches = collectionMatchCountSql(like);
+      const matched = await client.execute(bindLibsql(matches.text, matches.params));
+      assert.equal(Number(matched.rows[0]?.n), 1);
+      const percent = captionLikePattern("100%");
+      assert.ok(percent);
+      const percentRows = await client.execute(
+        bindLibsql(collectionMatchCountSql(percent).text, collectionMatchCountSql(percent).params),
+      );
+      assert.equal(Number(percentRows.rows[0]?.n), 1);
+      const underscore = captionLikePattern("a_b");
+      assert.ok(underscore);
+      const underscoreRows = await client.execute(
+        bindLibsql(
+          collectionMatchCountSql(underscore).text,
+          collectionMatchCountSql(underscore).params,
+        ),
+      );
+      assert.equal(Number(underscoreRows.rows[0]?.n), 1);
+      const located = await client.execute(
+        bindLibsql(collectionFrameAtSql(13).text, collectionFrameAtSql(13).params),
+      );
+      assert.equal(Number(located.rows[0]?.slot), 13);
+      assert.equal(String(located.rows[0]?.caption), "Piece 13");
+    } finally {
+      client.close();
+    }
   });
 });
