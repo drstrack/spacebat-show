@@ -247,20 +247,21 @@ describe("sqlite migrations", () => {
       assert.doesNotMatch(media.sql, /drop\s+table/i);
       await bootstrapSqliteSchema(client, files);
       const count = await client.execute("select count(*) as n from media_item");
-      assert.equal(Number(count.rows[0]?.n), 139);
+      assert.equal(Number(count.rows[0]?.n), 151);
       const kinds = await client.execute(
         "select kind, count(*) as n from media_item group by kind order by kind",
       );
-      assert.equal(Number(kinds.rows.find((row) => row.kind === "movie")?.n), 85);
-      assert.equal(Number(kinds.rows.find((row) => row.kind === "tv")?.n), 54);
+      assert.equal(Number(kinds.rows.find((row) => row.kind === "movie")?.n), 96);
+      assert.equal(Number(kinds.rows.find((row) => row.kind === "tv")?.n), 55);
       const marker = await client.execute("select id, note from media_seed order by id");
-      assert.equal(marker.rows.length, 6);
+      assert.equal(marker.rows.length, 7);
       assert.equal(marker.rows[0]?.note, "catalog-43");
       assert.equal(marker.rows[1]?.note, "2001-a-space-odyssey");
       assert.equal(marker.rows[2]?.note, "rescan-2026-11-01");
       assert.equal(marker.rows[3]?.note, "episodes-6-7");
       assert.equal(marker.rows[4]?.note, "episodes-8-9");
       assert.equal(marker.rows[5]?.note, "episode-10");
+      assert.equal(marker.rows[6]?.note, "episode-11");
       for (const table of ["user", "session", "account"]) {
         const info = await client.execute(`PRAGMA table_info(${table})`);
         assert.ok(info.rows.length > 0, table);
@@ -273,15 +274,15 @@ describe("sqlite migrations", () => {
       });
       await bootstrapSqliteSchema(client, files);
       const again = await client.execute("select count(*) as n from media_item");
-      assert.equal(Number(again.rows[0]?.n), 138);
+      assert.equal(Number(again.rows[0]?.n), 150);
       const alien = await client.execute("select count(*) as n from media_item where id = 'alien'");
       assert.equal(Number(alien.rows[0]?.n), 0);
       const markerAgain = await client.execute("select count(*) as n from media_seed");
-      assert.equal(Number(markerAgain.rows[0]?.n), 6);
+      assert.equal(Number(markerAgain.rows[0]?.n), 7);
 
       await bootstrapSqliteSchema(client, files);
       const third = await client.execute("select count(*) as n from media_item");
-      assert.equal(Number(third.rows[0]?.n), 138);
+      assert.equal(Number(third.rows[0]?.n), 150);
     } finally {
       client.close();
     }
@@ -323,7 +324,7 @@ describe("sqlite migrations", () => {
         (file) =>
           file.name !== "0014_media_rescan.sql" &&
           file.name !== "0016_media_ep6_ep7.sql" &&
-          file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql",
+          file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql" && file.name !== "0023_media_ep11.sql",
       );
       const prior = files.filter((file) => file.name !== "0013_media_space_odyssey.sql");
       const added = files.find((file) => file.name === "0013_media_space_odyssey.sql");
@@ -437,7 +438,7 @@ describe("sqlite migrations", () => {
     const client = memory();
     try {
       const files = migrationFiles().filter(
-        (file) => file.name !== "0016_media_ep6_ep7.sql" && file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql",
+        (file) => file.name !== "0016_media_ep6_ep7.sql" && file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql" && file.name !== "0023_media_ep11.sql",
       );
       const prior = files.filter((file) => file.name !== "0014_media_rescan.sql");
       const added = files.find((file) => file.name === "0014_media_rescan.sql");
@@ -504,7 +505,7 @@ describe("sqlite migrations", () => {
   it("adds the episode 6 and 7 titles once, links existing titles, and does not add ratings", async () => {
     const client = memory();
     try {
-      const files = migrationFiles().filter((file) => file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql");
+      const files = migrationFiles().filter((file) => file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql" && file.name !== "0023_media_ep11.sql");
       const prior = files.filter((file) => file.name !== "0016_media_ep6_ep7.sql");
       const added = files.find((file) => file.name === "0016_media_ep6_ep7.sql");
       assert.ok(added);
@@ -728,7 +729,7 @@ describe("sqlite migrations", () => {
   it("does not insert a second Iron Man when that title is already stored", async () => {
     const client = memory();
     try {
-      const files = migrationFiles().filter((file) => file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql");
+      const files = migrationFiles().filter((file) => file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql" && file.name !== "0023_media_ep11.sql");
       const prior = files.filter((file) => file.name !== "0016_media_ep6_ep7.sql");
       await bootstrapSqliteSchema(client, prior);
       await client.execute(`
@@ -766,7 +767,7 @@ describe("sqlite migrations", () => {
     try {
       await pg.waitReady;
       for (const file of migrationFiles().filter(
-        (file) => file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql",
+        (file) => file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql" && file.name !== "0023_media_ep11.sql",
       )) {
         await pg.exec(file.sql);
       }
@@ -798,7 +799,7 @@ describe("sqlite migrations", () => {
     const client = memory();
     try {
       const files = migrationFiles();
-      const prior = files.filter((file) => file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql");
+      const prior = files.filter((file) => file.name !== "0019_media_ep8_ep9.sql" && file.name !== "0022_media_ep10.sql" && file.name !== "0023_media_ep11.sql");
       const added = files.find((file) => file.name === "0019_media_ep8_ep9.sql");
       assert.ok(added);
       assert.doesNotMatch(added.sql, /drop\s+table/i);
@@ -826,12 +827,12 @@ describe("sqlite migrations", () => {
 
       await bootstrapSqliteSchema(client, files);
       const count = await client.execute("select count(*) as n from media_item");
-      assert.equal(Number(count.rows[0]?.n), 139);
+      assert.equal(Number(count.rows[0]?.n), 151);
       const kinds = await client.execute(
         "select kind, count(*) as n from media_item group by kind order by kind",
       );
-      assert.equal(Number(kinds.rows.find((row) => row.kind === "movie")?.n), 85);
-      assert.equal(Number(kinds.rows.find((row) => row.kind === "tv")?.n), 54);
+      assert.equal(Number(kinds.rows.find((row) => row.kind === "movie")?.n), 96);
+      assert.equal(Number(kinds.rows.find((row) => row.kind === "tv")?.n), 55);
       const ratingsAfter = await client.execute("select count(*) as n from media_rating");
       assert.equal(Number(ratingsAfter.rows[0]?.n), Number(ratingsBefore.rows[0]?.n));
       const newRatings = await client.execute(
@@ -862,7 +863,7 @@ describe("sqlite migrations", () => {
       assert.equal(batman.rows[0]?.title, "The Batman");
       assert.equal(batman.rows[0]?.year, "2022");
       assert.equal(Number(batman.rows[0]?.tmdb_id), 414906);
-      assert.deepEqual(slugs(batman.rows[0]?.episodes), [EP8, EP9]);
+      assert.deepEqual(slugs(batman.rows[0]?.episodes), [EP8, EP9, EP11]);
 
       const avengers = await client.execute(
         "select id, kind, year, tmdb_id, episodes from media_item where id = 'the-avengers-1961'",
@@ -954,7 +955,7 @@ describe("sqlite migrations", () => {
 
       await bootstrapSqliteSchema(client, files);
       const twice = await client.execute("select count(*) as n from media_item");
-      assert.equal(Number(twice.rows[0]?.n), 139);
+      assert.equal(Number(twice.rows[0]?.n), 151);
       const batmanTwice = mentions(
         (await client.execute("select episodes from media_item where id = 'the-batman'")).rows[0]
           ?.episodes,
@@ -994,13 +995,13 @@ describe("sqlite migrations", () => {
         await pg.exec(file.sql);
       }
       const count = await pg.query<{ n: number }>("select count(*)::int as n from media_item");
-      assert.equal(count.rows[0]?.n, 139);
+      assert.equal(count.rows[0]?.n, 151);
       const ratings = await pg.query<{ n: number }>("select count(*)::int as n from media_rating");
       assert.equal(ratings.rows[0]?.n, 0);
       const batman = await pg.query<{ episodes: string }>(
         "select episodes from media_item where id = 'the-batman'",
       );
-      assert.deepEqual(slugs(batman.rows[0]?.episodes), [EP8, EP9]);
+      assert.deepEqual(slugs(batman.rows[0]?.episodes), [EP8, EP9, EP11]);
       await pg.exec(migrationFiles().find((file) => file.name === "0019_media_ep8_ep9.sql")!.sql);
       const again = await pg.query<{ n: number }>(
         "select count(*)::int as n from media_item where id = 'the-batman'",
@@ -1020,7 +1021,7 @@ describe("sqlite migrations", () => {
     const client = memory();
     try {
       const files = migrationFiles();
-      const prior = files.filter((file) => file.name !== "0022_media_ep10.sql");
+      const prior = files.filter((file) => file.name !== "0022_media_ep10.sql" && file.name !== "0023_media_ep11.sql");
       const added = files.find((file) => file.name === "0022_media_ep10.sql");
       assert.ok(added);
       assert.equal(sqlStatements(toSqlite(added.sql)).length, 18);
@@ -1059,16 +1060,16 @@ describe("sqlite migrations", () => {
 
       await bootstrapSqliteSchema(client, files);
       const count = await client.execute("select count(*) as n from media_item");
-      assert.equal(Number(count.rows[0]?.n), 140);
+      assert.equal(Number(count.rows[0]?.n), 152);
       const catalog = await client.execute(
         "select count(*) as n from media_item where id != 'voyage-film'",
       );
-      assert.equal(Number(catalog.rows[0]?.n), 139);
+      assert.equal(Number(catalog.rows[0]?.n), 151);
       const kinds = await client.execute(
         "select kind, count(*) as n from media_item where id != 'voyage-film' group by kind order by kind",
       );
-      assert.equal(Number(kinds.rows.find((row) => row.kind === "movie")?.n), 85);
-      assert.equal(Number(kinds.rows.find((row) => row.kind === "tv")?.n), 54);
+      assert.equal(Number(kinds.rows.find((row) => row.kind === "movie")?.n), 96);
+      assert.equal(Number(kinds.rows.find((row) => row.kind === "tv")?.n), 55);
       const ratingsAfter = await client.execute("select count(*) as n from media_rating");
       assert.equal(Number(ratingsAfter.rows[0]?.n), Number(ratingsBefore.rows[0]?.n));
       const newRatings = await client.execute(
@@ -1184,7 +1185,7 @@ describe("sqlite migrations", () => {
 
       await bootstrapSqliteSchema(client, files);
       const twice = await client.execute("select count(*) as n from media_item");
-      assert.equal(Number(twice.rows[0]?.n), 140);
+      assert.equal(Number(twice.rows[0]?.n), 152);
       const planetTwice = mentions(
         (await client.execute("select episodes from media_item where id = 'forbidden-planet'")).rows[0]
           ?.episodes,
@@ -1224,7 +1225,7 @@ describe("sqlite migrations", () => {
         await pg.exec(file.sql);
       }
       const count = await pg.query<{ n: number }>("select count(*)::int as n from media_item");
-      assert.equal(count.rows[0]?.n, 139);
+      assert.equal(count.rows[0]?.n, 151);
       const ratings = await pg.query<{ n: number }>("select count(*)::int as n from media_rating");
       assert.equal(ratings.rows[0]?.n, 0);
       const planet = await pg.query<{ episodes: string }>(
@@ -1248,6 +1249,277 @@ describe("sqlite migrations", () => {
         "select episodes from media_item where id = 'i-robot'",
       );
       assert.equal(mentions(linked.rows[0]?.episodes).filter((episode) => episode.slug === EP10).length, 1);
+    } finally {
+      await pg.close();
+    }
+  });
+
+  it("adds the episode 11 titles once, links existing titles, and does not add ratings", async () => {
+    const client = memory();
+    try {
+      const files = migrationFiles();
+      const prior = files.filter((file) => file.name !== "0023_media_ep11.sql");
+      const added = files.find((file) => file.name === "0023_media_ep11.sql");
+      assert.ok(added);
+      assert.equal(sqlStatements(toSqlite(added.sql)).length, 14);
+      assert.doesNotMatch(added.sql, /drop\s+table/i);
+      assert.doesNotMatch(added.sql, /insert\s+into\s+media_rating/i);
+      assert.doesNotMatch(added.sql, /update\s+media_rating/i);
+      const sqlBody = added.sql.replace(/--[^\n]*/g, "");
+      assert.doesNotMatch(sqlBody, /atlas shrugged|sin city|watchmen|spartacus|spaceballs/i);
+      assert.doesNotMatch(added.sql, /tmdb_id = 245891\b/);
+      assert.doesNotMatch(added.sql, /'John Wick'/);
+      await bootstrapSqliteSchema(client, prior);
+      const before = await client.execute("select count(*) as n from media_item");
+      assert.equal(Number(before.rows[0]?.n), 139);
+      await client.execute(
+        "insert into media_rating (media_item_id, host, rating, updated_at) values ('batman-returns', 'dan', 'two_up', 8), ('the-batman', 'john', 'one_up', 9)",
+      );
+      const returnsBefore = await client.execute(
+        "select kind, title, year, wikipedia_url, tmdb_id, overview, poster_path, image, best_guess, sort_rank, created_at, updated_at from media_item where id = 'batman-returns'",
+      );
+      const returnsEpisodesBefore = mentions(
+        (await client.execute("select episodes from media_item where id = 'batman-returns'")).rows[0]
+          ?.episodes,
+      );
+      await client.execute(`
+        insert into media_item (
+          id, kind, title, year, tmdb_id, tmdb_type, overview, poster_path, episodes, sort_rank, created_at, updated_at
+        ) values (
+          'ghost-in-the-shell', 'movie', 'Ghost in the Shell', '1995', 9323, 'movie', 'keep the anime', '/kept.jpg', '[]', 0, 1, 1
+        )
+      `);
+      await client.execute(
+        "insert into media_rating (media_item_id, host, rating, updated_at) values ('ghost-in-the-shell', 'dan', 'ok', 11)",
+      );
+      const ratingsBefore = await client.execute("select count(*) as n from media_rating");
+
+      await bootstrapSqliteSchema(client, files);
+      const count = await client.execute("select count(*) as n from media_item");
+      assert.equal(Number(count.rows[0]?.n), 151);
+      const kinds = await client.execute(
+        "select kind, count(*) as n from media_item group by kind order by kind",
+      );
+      assert.equal(Number(kinds.rows.find((row) => row.kind === "movie")?.n), 96);
+      assert.equal(Number(kinds.rows.find((row) => row.kind === "tv")?.n), 55);
+      const ratingsAfter = await client.execute("select count(*) as n from media_rating");
+      assert.equal(Number(ratingsAfter.rows[0]?.n), Number(ratingsBefore.rows[0]?.n));
+      const newRatings = await client.execute(
+        `select count(*) as n from media_rating where media_item_id in (
+          '300', '300-rise-of-an-empire', 'sparta', 'guardians-of-the-galaxy', 'good-morning-vietnam',
+          'mr-nobody', 'children-of-men', 'ghost-in-the-shell-1995', 'ghost-in-the-shell-2017',
+          'john-wick-chapter-2', 'solaris-1972', 'solaris-2002'
+        )`,
+      );
+      assert.equal(Number(newRatings.rows[0]?.n), 0);
+
+      const film = await client.execute(
+        "select kind, title, year, tmdb_id, tmdb_type, poster_path, episodes from media_item where id = '300'",
+      );
+      assert.equal(film.rows[0]?.kind, "movie");
+      assert.equal(film.rows[0]?.title, "300");
+      assert.equal(film.rows[0]?.year, "2007");
+      assert.equal(Number(film.rows[0]?.tmdb_id), 1271);
+      assert.equal(film.rows[0]?.poster_path, "/h7Lcio0c9ohxPhSZg42eTlKIVVY.jpg");
+      const filmEpisodes = mentions(film.rows[0]?.episodes);
+      assert.deepEqual(slugs(film.rows[0]?.episodes), [EP11]);
+      assert.equal(filmEpisodes[0]?.title, EP11_TITLE);
+
+      const sparta = await client.execute(
+        "select kind, year, wikipedia_url, tmdb_id, tmdb_type, poster_path, episodes from media_item where id = 'sparta'",
+      );
+      assert.equal(sparta.rows[0]?.kind, "tv");
+      assert.equal(sparta.rows[0]?.year, "upcoming");
+      assert.equal(sparta.rows[0]?.wikipedia_url, null);
+      assert.equal(sparta.rows[0]?.poster_path, null);
+      assert.equal(Number(sparta.rows[0]?.tmdb_id), 345104);
+      assert.equal(sparta.rows[0]?.tmdb_type, "tv");
+      assert.deepEqual(slugs(sparta.rows[0]?.episodes), [EP11]);
+
+      const keptGhost = await client.execute(
+        "select id, title, year, overview, poster_path, episodes from media_item where id = 'ghost-in-the-shell'",
+      );
+      assert.equal(keptGhost.rows[0]?.overview, "keep the anime");
+      assert.equal(keptGhost.rows[0]?.year, "1995");
+      assert.equal(keptGhost.rows[0]?.poster_path, "/kept.jpg");
+      assert.deepEqual(slugs(keptGhost.rows[0]?.episodes), [EP11]);
+      const duplicate = await client.execute(
+        "select count(*) as n from media_item where id = 'ghost-in-the-shell-1995'",
+      );
+      assert.equal(Number(duplicate.rows[0]?.n), 0);
+      const laterGhost = await client.execute(
+        "select title, year, tmdb_id, poster_path, episodes from media_item where id = 'ghost-in-the-shell-2017'",
+      );
+      assert.equal(laterGhost.rows[0]?.title, "Ghost in the Shell");
+      assert.equal(laterGhost.rows[0]?.year, "2017");
+      assert.equal(Number(laterGhost.rows[0]?.tmdb_id), 315837);
+      assert.equal(laterGhost.rows[0]?.poster_path, "/zCtL3UBgCoZzd7XTVGhvl6XY75E.jpg");
+      assert.deepEqual(slugs(laterGhost.rows[0]?.episodes), [EP11]);
+      const ghostRows = await client.execute(
+        "select id, year from media_item where lower(title) = 'ghost in the shell' order by year",
+      );
+      assert.deepEqual(
+        ghostRows.rows.map((row) => [row.id, row.year]),
+        [
+          ["ghost-in-the-shell", "1995"],
+          ["ghost-in-the-shell-2017", "2017"],
+        ],
+      );
+
+      const solaris = await client.execute(
+        "select id, title, year, tmdb_id from media_item where lower(title) = 'solaris' order by year",
+      );
+      assert.deepEqual(
+        solaris.rows.map((row) => [row.id, row.title, row.year, Number(row.tmdb_id)]),
+        [
+          ["solaris-1972", "Solaris", "1972", 593],
+          ["solaris-2002", "Solaris", "2002", 2103],
+        ],
+      );
+
+      const returnsAfter = mentions(
+        (await client.execute("select episodes from media_item where id = 'batman-returns'")).rows[0]
+          ?.episodes,
+      );
+      assert.deepEqual(
+        returnsAfter.map((episode) => episode.slug),
+        [...returnsEpisodesBefore.map((episode) => episode.slug), EP11],
+      );
+      assert.equal(returnsAfter.at(-1)?.title, EP11_TITLE);
+      const returnsCols = await client.execute(
+        "select kind, title, year, wikipedia_url, tmdb_id, overview, poster_path, image, best_guess, sort_rank, created_at, updated_at from media_item where id = 'batman-returns'",
+      );
+      assert.deepEqual(returnsCols.rows, returnsBefore.rows);
+      const kept = await client.execute(
+        "select rating from media_rating where media_item_id = 'batman-returns' and host = 'dan'",
+      );
+      assert.equal(kept.rows[0]?.rating, "two_up");
+      const batmanRating = await client.execute(
+        "select rating from media_rating where media_item_id = 'the-batman' and host = 'john'",
+      );
+      assert.equal(batmanRating.rows[0]?.rating, "one_up");
+      const ghostRating = await client.execute(
+        "select rating from media_rating where media_item_id = 'ghost-in-the-shell' and host = 'dan'",
+      );
+      assert.equal(ghostRating.rows[0]?.rating, "ok");
+
+      const linked = [
+        "blade-runner-2099",
+        "the-batman",
+        "the-batman-part-ii",
+        "man-of-tomorrow",
+        "avengers-doomsday",
+        "spider-man-brand-new-day",
+        "andor",
+        "batman-returns",
+      ];
+      for (const id of linked) {
+        const row = await client.execute({
+          sql: "select episodes from media_item where id = ?",
+          args: [id],
+        });
+        assert.ok(slugs(row.rows[0]?.episodes).includes(EP11), id);
+      }
+      const untouched = await client.execute("select episodes from media_item where id = 'alien'");
+      assert.equal(slugs(untouched.rows[0]?.episodes).includes(EP11), false);
+      const watchmen = await client.execute("select episodes from media_item where id = 'watchmen'");
+      assert.equal(watchmen.rows.length, 1);
+      assert.equal(slugs(watchmen.rows[0]?.episodes).includes(EP11), false);
+      const skipped = await client.execute(
+        `select count(*) as n from media_item
+         where lower(title) in ('atlas shrugged', 'john wick', 'sin city', 'spartacus', 'spaceballs')
+            or tmdb_id in (245891, 187, 957, 9671, 46296, 61791)`,
+      );
+      assert.equal(Number(skipped.rows[0]?.n), 0);
+
+      await bootstrapSqliteSchema(client, files);
+      const twice = await client.execute("select count(*) as n from media_item");
+      assert.equal(Number(twice.rows[0]?.n), 151);
+      const filmTwice = mentions(
+        (await client.execute("select episodes from media_item where id = '300'")).rows[0]?.episodes,
+      );
+      assert.equal(filmTwice.filter((episode) => episode.slug === EP11).length, 1);
+      const returnsTwice = mentions(
+        (await client.execute("select episodes from media_item where id = 'batman-returns'")).rows[0]
+          ?.episodes,
+      );
+      assert.equal(returnsTwice.filter((episode) => episode.slug === EP11).length, 1);
+
+      await client.execute("delete from media_item where id = 'children-of-men'");
+      await client.execute({
+        sql: "delete from _migrations where name = ?",
+        args: ["0023_media_ep11.sql"],
+      });
+      await bootstrapSqliteSchema(client, files);
+      const gone = await client.execute(
+        "select count(*) as n from media_item where id = 'children-of-men'",
+      );
+      assert.equal(Number(gone.rows[0]?.n), 0);
+      const still = await client.execute(
+        "select rating from media_rating where media_item_id = 'batman-returns' and host = 'dan'",
+      );
+      assert.equal(still.rows[0]?.rating, "two_up");
+    } finally {
+      client.close();
+    }
+  });
+
+  it("applies the episode 11 migration on the preview database", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const pg = new PGlite();
+    try {
+      await pg.waitReady;
+      for (const file of migrationFiles()) {
+        await pg.exec(file.sql);
+      }
+      const count = await pg.query<{ n: number }>("select count(*)::int as n from media_item");
+      assert.equal(count.rows[0]?.n, 151);
+      const kinds = await pg.query<{ kind: string; n: number }>(
+        "select kind, count(*)::int as n from media_item group by kind order by kind",
+      );
+      assert.equal(kinds.rows.find((row) => row.kind === "movie")?.n, 96);
+      assert.equal(kinds.rows.find((row) => row.kind === "tv")?.n, 55);
+      const ratings = await pg.query<{ n: number }>("select count(*)::int as n from media_rating");
+      assert.equal(ratings.rows[0]?.n, 0);
+      const ghosts = await pg.query<{ id: string; year: string; poster_path: string }>(
+        "select id, year, poster_path from media_item where lower(title) = 'ghost in the shell' order by year",
+      );
+      assert.deepEqual(
+        ghosts.rows.map((row) => [row.id, row.year]),
+        [
+          ["ghost-in-the-shell-1995", "1995"],
+          ["ghost-in-the-shell-2017", "2017"],
+        ],
+      );
+      assert.notEqual(ghosts.rows[0]?.poster_path, ghosts.rows[1]?.poster_path);
+      const solaris = await pg.query<{ id: string }>(
+        "select id from media_item where lower(title) = 'solaris' order by year",
+      );
+      assert.deepEqual(
+        solaris.rows.map((row) => row.id),
+        ["solaris-1972", "solaris-2002"],
+      );
+      const sparta = await pg.query<{ year: string; poster_path: string | null }>(
+        "select year, poster_path from media_item where id = 'sparta'",
+      );
+      assert.equal(sparta.rows[0]?.year, "upcoming");
+      assert.equal(sparta.rows[0]?.poster_path, null);
+      const andor = await pg.query<{ episodes: string }>(
+        "select episodes from media_item where id = 'andor'",
+      );
+      assert.equal(slugs(andor.rows[0]?.episodes).filter((slug) => slug === EP11).length, 1);
+      await pg.exec(migrationFiles().find((file) => file.name === "0023_media_ep11.sql")!.sql);
+      const again = await pg.query<{ n: number }>(
+        "select count(*)::int as n from media_item where id = '300'",
+      );
+      assert.equal(again.rows[0]?.n, 1);
+      const linked = await pg.query<{ episodes: string }>(
+        "select episodes from media_item where id = 'blade-runner-2099'",
+      );
+      assert.equal(
+        mentions(linked.rows[0]?.episodes).filter((episode) => episode.slug === EP11).length,
+        1,
+      );
     } finally {
       await pg.close();
     }
@@ -1560,6 +1832,8 @@ const EP7 = "vets-the-brave-and-the-bold-jensen-hung-dc-re-loads-tokenize-this";
 const EP8 = "one-light-day-away-space-superheroes-and-ant-ipo-ai-drama";
 const EP9 = "dan-rides-a-robotaxi-in-texas-claude-at-2am-dc-the-future-is-the-past-taxes";
 const EP10 = "jfk-whodunit-ai-and-the-three-laws-economic-charts-and-the-alien-simulation";
+const EP11 = "spin-the-gunn-100-a-punch-trade-in-education-diy-gpu";
+const EP11_TITLE = "Spin the Gunn, $100 a Punch, Trade-in eDuCaTiOn, DIY GPU";
 const EP6_TITLE = "AI Meltdown, Europe Cracks, Gunn to Batman's Head, Quantum!?!";
 const EP7_TITLE = 'Vets - The Brave and the Bold, Jensen "Hung", DC Re-Loads, Tokenize "This"';
 
