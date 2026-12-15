@@ -17,6 +17,7 @@ import {
   deleteTechProduct,
   listTechProducts,
   parseHttpUrl,
+  placeTechProduct,
   saveTechProduct,
   TECH_BLOB_PATH,
   techAdminDecision,
@@ -106,7 +107,9 @@ async function storeTechImage(
   return `/tech/uploads/${file}`;
 }
 
-export async function copyProductImage(url: string): Promise<{ url: string | null; keepRemote: boolean }> {
+export async function copyProductImage(
+  url: string,
+): Promise<{ url: string | null; keepRemote: boolean }> {
   let resource;
   try {
     resource = await fetchTechResource(url, {
@@ -120,7 +123,11 @@ export async function copyProductImage(url: string): Promise<{ url: string | nul
     return { url: null, keepRemote: true };
   }
   if (resource.truncated) return { url: null, keepRemote: false };
-  const decision = classifyImageBytes(resource.contentType, resource.body, resource.body.byteLength);
+  const decision = classifyImageBytes(
+    resource.contentType,
+    resource.body,
+    resource.body.byteLength,
+  );
   if (!decision.ok) return { url: null, keepRemote: false };
   try {
     const stored = await storeTechImage(resource.body, decision.contentType, decision.extension);
@@ -142,6 +149,15 @@ export async function saveTechProductForUser(userId: string, input: unknown): Pr
   });
 }
 
+export async function placeTechProductForUser(
+  userId: string,
+  id: string,
+  position: number,
+): Promise<void> {
+  const sql = await getSql();
+  await placeTechProduct(sql, userId, id, position);
+}
+
 export async function deleteTechProductForUser(userId: string, id: string): Promise<void> {
   const sql = await getSql();
   await deleteTechProduct(sql, userId, id);
@@ -152,7 +168,10 @@ export async function previewTechProductForUser(
   url: string,
 ): Promise<{ name: string; description: string; autoImageUrl: string | null }> {
   const sql = await getSql();
-  const decision = techAdminDecision({ signedIn: Boolean(userId), role: await roleOf(sql, userId) });
+  const decision = techAdminDecision({
+    signedIn: Boolean(userId),
+    role: await roleOf(sql, userId),
+  });
   if (!decision.ok) throw new Error(decision.error);
   const parsed = parseHttpUrl(url);
   if ("error" in parsed) throw new Error(parsed.error);
@@ -195,7 +214,10 @@ export async function handleTechClientUpload(request: Request): Promise<Response
   } catch {
     return json(400, "That file type isn't allowed.");
   }
-  if (!body || (body.type !== "blob.generate-client-token" && body.type !== "blob.upload-completed")) {
+  if (
+    !body ||
+    (body.type !== "blob.generate-client-token" && body.type !== "blob.upload-completed")
+  ) {
     return json(400, "That file type isn't allowed.");
   }
 
@@ -241,7 +263,8 @@ export async function handleTechClientUpload(request: Request): Promise<Response
     return Response.json(result);
   } catch (err) {
     if (err instanceof UnauthorizedError) return json(401, "Unauthorized");
-    const message = err instanceof Error && err.message ? err.message : "Couldn't upload that picture.";
+    const message =
+      err instanceof Error && err.message ? err.message : "Couldn't upload that picture.";
     console.error("tech upload", message);
     return json(400, message);
   }

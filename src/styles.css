@@ -354,6 +354,8 @@
     font-size: 0.95rem;
     line-height: 1.4;
     color: var(--color-muted);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
   .markets-lightbox {
     position: fixed;

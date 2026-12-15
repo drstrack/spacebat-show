@@ -6,7 +6,12 @@ import { fileURLToPath } from "node:url";
 import { createClient } from "@libsql/client";
 import { mediaAdminDecision } from "../media.ts";
 import { applySqliteMigration, bootstrapSqliteSchema } from "../sqlite-migrate.ts";
-import { isBlockedIp, publicHttpUrl, type PreviewLookup, type PreviewRequest } from "../chat/link-preview.ts";
+import {
+  isBlockedIp,
+  publicHttpUrl,
+  type PreviewLookup,
+  type PreviewRequest,
+} from "../chat/link-preview.ts";
 import { classifyImageBytes, TECH_IMAGE_MAX_BYTES } from "./image-file.ts";
 import { readPageMeta } from "./page-meta.ts";
 import {
@@ -14,7 +19,9 @@ import {
   deleteTechProduct,
   mergeEmptyCopy,
   parseTechInput,
+  placeTechProduct,
   planTechImage,
+  reorderTechIds,
   saveTechProduct,
   swappedSortOrders,
   techAdminDecision,
@@ -82,6 +89,11 @@ function memoryDb(role: string | null) {
       });
       return [];
     }
+    if (text.startsWith("update tech_product set sort_order")) {
+      const row = rows.find((item) => item.id === String(values[1]));
+      if (row) row.sort_order = Number(values[0]);
+      return [];
+    }
     if (text.startsWith("update tech_product")) {
       const row = rows.find((item) => item.id === String(values[9]));
       if (!row) return [];
@@ -102,13 +114,19 @@ function memoryDb(role: string | null) {
       return [];
     }
     if (text.includes("where id")) return rows.filter((item) => item.id === String(values[0]));
-    if (text.includes("order by")) return [...rows];
+    if (text.includes("order by")) {
+      return [...rows].sort(
+        (a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at),
+      );
+    }
     throw new Error(`unexpected sql: ${text}`);
   }) as TechSql;
   return { sql, rows, calls };
 }
 
-function io(fetchProduct?: TechIo["fetchProduct"]): TechIo & { fetches: string[]; copies: string[] } {
+function io(
+  fetchProduct?: TechIo["fetchProduct"],
+): TechIo & { fetches: string[]; copies: string[] } {
   const fetches: string[] = [];
   const copies: string[] = [];
   return {
@@ -159,7 +177,10 @@ describe("tech page pictures", () => {
     const noProduct = noTwitter.replace(/<script[\s\S]*<\/script>/, "");
     assert.equal(readPageMeta(noProduct, base).imageUrl, "https://shop.example/icon.png");
 
-    const touchOnly = noProduct.replace('sizes="512x512" href="/icon.png"', 'sizes="32x32" href="/icon.png"');
+    const touchOnly = noProduct.replace(
+      'sizes="512x512" href="/icon.png"',
+      'sizes="32x32" href="/icon.png"',
+    );
     assert.equal(readPageMeta(touchOnly, base).imageUrl, "https://shop.example/touch.png");
   });
 
@@ -175,7 +196,10 @@ describe("tech page pictures", () => {
     const graph = `<script type="application/ld+json">
       {"@graph":[{"@type":"WebPage","image":"https://cdn.example/page.jpg"},{"@type":"Product","image":{"@type":"ImageObject","url":"https://cdn.example/object.jpg"}}]}
       </script>`;
-    assert.equal(readPageMeta(graph, "https://shop.example/").imageUrl, "https://cdn.example/object.jpg");
+    assert.equal(
+      readPageMeta(graph, "https://shop.example/").imageUrl,
+      "https://cdn.example/object.jpg",
+    );
   });
 
   it("keeps a custom picture when the product URL changes and can revert to the automatic one", () => {
@@ -227,7 +251,10 @@ describe("tech page pictures", () => {
 
   it("fills an empty name from the page and leaves a typed name alone", () => {
     assert.deepEqual(
-      mergeEmptyCopy({ name: "", description: "" }, { title: "Desk Mic", description: "On the desk.", imageUrl: null }),
+      mergeEmptyCopy(
+        { name: "", description: "" },
+        { title: "Desk Mic", description: "On the desk.", imageUrl: null },
+      ),
       { name: "Desk Mic", description: "On the desk." },
     );
     assert.deepEqual(
@@ -259,12 +286,18 @@ describe("tech writes", () => {
     ] as const) {
       const db = memoryDb(role);
       const client = io();
-      await assert.rejects(() => saveTechProduct(db.sql, userId, draft, client), new RegExp(message));
+      await assert.rejects(
+        () => saveTechProduct(db.sql, userId, draft, client),
+        new RegExp(message),
+      );
       await assert.rejects(() => deleteTechProduct(db.sql, userId, PRODUCT), new RegExp(message));
       assert.equal(client.fetches.length, 0);
       assert.equal(client.copies.length, 0);
       assert.equal(db.rows.length, 0);
-      assert.equal(db.calls.some((call) => call.startsWith("insert") || call.startsWith("delete")), false);
+      assert.equal(
+        db.calls.some((call) => call.startsWith("insert") || call.startsWith("delete")),
+        false,
+      );
     }
   });
 
@@ -279,10 +312,7 @@ describe("tech writes", () => {
     bad({ productUrl: "http://169.254.169.254/latest" }, /isn't allowed/);
     bad({ productUrl: "http://10.0.0.8/" }, /isn't allowed/);
     bad({ productUrl: "file:///etc/passwd" }, /http\(s\) URL/);
-    bad(
-      { imageSource: "custom", customImageUrl: "javascript:alert(1)" },
-      /http\(s\) URL/,
-    );
+    bad({ imageSource: "custom", customImageUrl: "javascript:alert(1)" }, /http\(s\) URL/);
     bad({ imageSource: "custom", customImageUrl: "" }, /Add a picture/);
     bad({ sortOrder: 1.5 }, /whole number/);
     bad({ recommendedBy: "someone" }, /John, Dan, or both/);
@@ -398,9 +428,14 @@ describe("tech fetch safety", () => {
     }
     assert.equal(publicHttpUrl("https://shop.example/mic")?.href, "https://shop.example/mic");
     await assert.rejects(
-      () => fetchTechResource("http://rebind.example/secret", { maxBytes: 1000, lookup, request: async () => {
-        throw new Error("should not dial");
-      } }),
+      () =>
+        fetchTechResource("http://rebind.example/secret", {
+          maxBytes: 1000,
+          lookup,
+          request: async () => {
+            throw new Error("should not dial");
+          },
+        }),
       /isn't allowed/,
     );
   });
@@ -439,7 +474,7 @@ describe("tech fetch safety", () => {
     const ok = await fetchTechResource("http://shop.example/start", {
       maxBytes: 1000,
       lookup,
-      request: request((_url, count) => (count <= 3 ? hops[count - 1] ?? null : null)),
+      request: request((_url, count) => (count <= 3 ? (hops[count - 1] ?? null) : null)),
     });
     assert.equal(ok.finalUrl, "http://shop.example/c");
     assert.deepEqual(calls, [
@@ -510,7 +545,14 @@ describe("tech image bytes and migration", () => {
       );
       const columns = await client.execute("PRAGMA table_info(tech_product)");
       const names = columns.rows.map((row) => String(row.name));
-      for (const column of ["image_source", "auto_image_url", "recommended_by", "sort_order", "created_at", "updated_at"]) {
+      for (const column of [
+        "image_source",
+        "auto_image_url",
+        "recommended_by",
+        "sort_order",
+        "created_at",
+        "updated_at",
+      ]) {
         assert.ok(names.includes(column), column);
       }
     } finally {
@@ -532,6 +574,10 @@ describe("tech image bytes and migration", () => {
     assert.doesNotMatch(header, /\/tech/);
     assert.match(desk, /Add product/);
     assert.match(desk, /No picture yet/);
+    assert.match(desk, /Position #/);
+    assert.match(desk, /placeTech/);
+    assert.match(desk, /Earlier/);
+    assert.match(desk, /Later/);
     assert.doesNotMatch(page, /TechDesk|Add product|onEdit|onDelete/);
     assert.match(page, /TechGrid/);
     assert.match(page, /to="\/admin\/tech"/);
@@ -544,10 +590,144 @@ describe("tech image bytes and migration", () => {
     assert.match(index, /to="\/admin\/tech"/);
   });
 
+  it("moves a product to 1, to last, and clamps an out-of-range position", () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    assert.deepEqual(reorderTechIds(ids, "e", 1), {
+      ids: ["e", "a", "b", "c", "d"],
+      changed: true,
+    });
+    assert.deepEqual(reorderTechIds(ids, "a", ids.length), {
+      ids: ["b", "c", "d", "e", "a"],
+      changed: true,
+    });
+    assert.deepEqual(reorderTechIds(ids, "c", 99), {
+      ids: ["a", "b", "d", "e", "c"],
+      changed: true,
+    });
+    assert.deepEqual(reorderTechIds(ids, "b", 0), {
+      ids: ["b", "a", "c", "d", "e"],
+      changed: true,
+    });
+    assert.deepEqual(reorderTechIds(ids, "a", 1), {
+      ids: ["a", "b", "c", "d", "e"],
+      changed: false,
+    });
+    assert.deepEqual(reorderTechIds(ids, "e", 99), {
+      ids: ["a", "b", "c", "d", "e"],
+      changed: false,
+    });
+    assert.equal(reorderTechIds(ids, "missing", 1), null);
+  });
+
+  it("renumbers sort_order for a move to 1, to last, and an out-of-range clamp", async () => {
+    const ids = [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+      "33333333-3333-4333-8333-333333333333",
+    ];
+    let next = 0;
+    const client = io();
+    client.newId = () => {
+      const id = ids[next];
+      next += 1;
+      if (!id) throw new Error("out of ids");
+      return id;
+    };
+    const db = memoryDb("admin");
+    for (const name of ["One", "Two", "Three"]) {
+      await saveTechProduct(db.sql, ADMIN, { ...draft, name, description: name }, client);
+    }
+    assert.deepEqual(
+      db.rows.map((row) => row.sort_order),
+      [0, 1, 2],
+    );
+
+    const listed = () =>
+      [...db.rows]
+        .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at))
+        .map((row) => row.id);
+
+    await placeTechProduct(db.sql, ADMIN, ids[2] ?? "", 1);
+    assert.deepEqual(listed(), [ids[2], ids[0], ids[1]]);
+    assert.deepEqual(
+      [...db.rows].sort((a, b) => a.sort_order - b.sort_order).map((row) => row.sort_order),
+      [1, 2, 3],
+    );
+
+    await placeTechProduct(db.sql, ADMIN, ids[2] ?? "", 99);
+    assert.deepEqual(listed(), [ids[0], ids[1], ids[2]]);
+
+    await placeTechProduct(db.sql, ADMIN, ids[1] ?? "", 0);
+    assert.deepEqual(listed(), [ids[1], ids[0], ids[2]]);
+  });
+
+  it("rejects a non-number before it rewrites sort_order, and listeners cannot place", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const client = io();
+    client.newId = () => id;
+    const db = memoryDb("admin");
+    await saveTechProduct(db.sql, ADMIN, { ...draft, name: "Mic" }, client);
+    const before = db.rows.map((row) => row.sort_order);
+    await assert.rejects(() => placeTechProduct(db.sql, ADMIN, id, "nope"), /whole number/);
+    await assert.rejects(() => placeTechProduct(db.sql, ADMIN, id, 1.5), /whole number/);
+    assert.deepEqual(
+      db.rows.map((row) => row.sort_order),
+      before,
+    );
+    const parsed = parseTechInput({ ...draft, name: "Mic", position: "abc" });
+    assert.equal("error" in parsed, true);
+    if ("error" in parsed) assert.match(parsed.error, /whole number/);
+
+    const listener = memoryDb("listener");
+    await assert.rejects(() => placeTechProduct(listener.sql, "person", id, 1), /Crew only/);
+    assert.equal(
+      listener.calls.some((call) => call.startsWith("update")),
+      false,
+    );
+  });
+
+  it("appends when Position # is blank and inserts at a slot when it is set", async () => {
+    const ids = [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+      "33333333-3333-4333-8333-333333333333",
+    ];
+    let next = 0;
+    const client = io();
+    client.newId = () => {
+      const id = ids[next];
+      next += 1;
+      if (!id) throw new Error("out of ids");
+      return id;
+    };
+    const db = memoryDb("admin");
+    await saveTechProduct(db.sql, ADMIN, { ...draft, name: "One" }, client);
+    await saveTechProduct(db.sql, ADMIN, { ...draft, name: "Two" }, client);
+    assert.deepEqual(
+      db.rows.map((row) => row.sort_order),
+      [0, 1],
+    );
+    const created = await saveTechProduct(
+      db.sql,
+      ADMIN,
+      { ...draft, name: "Three", position: 1 },
+      client,
+    );
+    assert.equal(created.id, ids[2]);
+    assert.equal(created.sortOrder, 1);
+    assert.deepEqual(
+      [...db.rows].sort((a, b) => a.sort_order - b.sort_order).map((row) => row.id),
+      [ids[2], ids[0], ids[1]],
+    );
+  });
+
   it("swaps neighbors and still moves a tie", () => {
     assert.deepEqual(swappedSortOrders(2, 5, "later"), { current: 5, neighbor: 2 });
     assert.deepEqual(swappedSortOrders(4, 4, "earlier"), { current: 4, neighbor: 5 });
     assert.deepEqual(swappedSortOrders(4, 4, "later"), { current: 5, neighbor: 4 });
-    assert.deepEqual(swappedSortOrders(100_000, 100_000, "later"), { current: 100_000, neighbor: 99_999 });
+    assert.deepEqual(swappedSortOrders(100_000, 100_000, "later"), {
+      current: 100_000,
+      neighbor: 99_999,
+    });
   });
 });

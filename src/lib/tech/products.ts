@@ -1,4 +1,5 @@
 import { publicHttpUrl } from "../chat/link-preview.ts";
+import { CHART_POSITION_ERROR, clampChartSlot, parseChartPosition } from "../markets/position.ts";
 
 /** Same rule as `mediaAdminDecision`: a signed-in admin may write. Everyone else may read. */
 export function techAdminDecision(input: {
@@ -54,6 +55,8 @@ export type TechInput = {
   customImageUrl: string | null;
   recommendedBy: TechHost | null;
   sortOrder: number | null;
+  /** 1-based slot used when adding. Null appends. Edits ignore it. */
+  position: number | null;
 };
 
 export type StoredImage = {
@@ -159,7 +162,8 @@ function cleanText(value: unknown, max: number): string | { error: string } {
 
 export function parseHttpUrl(value: string, label = "That link"): URL | { error: string } {
   const trimmed = value.trim();
-  if (!trimmed || trimmed.length > TECH_URL_MAX) return { error: `${label} needs to be an http(s) URL.` };
+  if (!trimmed || trimmed.length > TECH_URL_MAX)
+    return { error: `${label} needs to be an http(s) URL.` };
   let url: URL;
   try {
     url = new URL(trimmed);
@@ -203,7 +207,8 @@ export function parseTechInput(input: unknown): TechInput | { error: string } {
   const row = input as Record<string, unknown>;
   let id: string | undefined;
   if (row.id != null && row.id !== "") {
-    if (typeof row.id !== "string" || !TECH_ID.test(row.id)) return { error: "That product isn't on the page." };
+    if (typeof row.id !== "string" || !TECH_ID.test(row.id))
+      return { error: "That product isn't on the page." };
     id = row.id;
   }
   const name = cleanText(row.name, TECH_NAME_MAX);
@@ -227,17 +232,34 @@ export function parseTechInput(input: unknown): TechInput | { error: string } {
   }
   let recommendedBy: TechHost | null = null;
   if (row.recommendedBy != null && row.recommendedBy !== "") {
-    if (row.recommendedBy !== "john" && row.recommendedBy !== "dan" && row.recommendedBy !== "both") {
+    if (
+      row.recommendedBy !== "john" &&
+      row.recommendedBy !== "dan" &&
+      row.recommendedBy !== "both"
+    ) {
       return { error: "Pick John, Dan, or both." };
     }
     recommendedBy = row.recommendedBy;
   }
   let sortOrder: number | null = null;
   if (row.sortOrder != null && row.sortOrder !== "") {
-    if (typeof row.sortOrder !== "number" || !Number.isInteger(row.sortOrder) || row.sortOrder < 0 || row.sortOrder > TECH_SORT_MAX) {
+    if (
+      typeof row.sortOrder !== "number" ||
+      !Number.isInteger(row.sortOrder) ||
+      row.sortOrder < 0 ||
+      row.sortOrder > TECH_SORT_MAX
+    ) {
       return { error: "Sort order needs to be a whole number." };
     }
     sortOrder = row.sortOrder;
+  }
+  let position: number | null = null;
+  if (!id && row.position != null && row.position !== "") {
+    const parsed = parseChartPosition(row.position);
+    if (!parsed.ok || parsed.position == null) {
+      return { error: parsed.ok ? CHART_POSITION_ERROR : parsed.error };
+    }
+    position = parsed.position;
   }
   return {
     id,
@@ -248,7 +270,29 @@ export function parseTechInput(input: unknown): TechInput | { error: string } {
     customImageUrl,
     recommendedBy,
     sortOrder,
+    position,
   };
+}
+
+/**
+ * Move `id` to a 1-based slot. Numbers below 1 land on 1. Numbers past the
+ * end land on the last slot. The same slot is a no-op.
+ */
+export function reorderTechIds(
+  ids: readonly string[],
+  id: string,
+  position: number,
+): { ids: string[]; changed: boolean } | null {
+  const index = ids.indexOf(id);
+  if (index < 0) return null;
+  const slot = clampChartSlot(position, ids.length);
+  if (index === slot - 1) return { ids: [...ids], changed: false };
+  const next = [...ids];
+  const item = next[index];
+  if (item == null) return null;
+  next.splice(index, 1);
+  next.splice(slot - 1, 0, item);
+  return { ids: next, changed: true };
 }
 
 export function mergeEmptyCopy(
@@ -276,7 +320,11 @@ export function planTechImage(input: {
   fetchedAutoUrl: string | null | undefined;
 }): ImagePlan {
   const copyFrom = input.urlChanged && input.fetchedAutoUrl ? input.fetchedAutoUrl : null;
-  const keepAutoUrl = copyFrom ? null : input.urlChanged ? null : (input.previous?.autoImageUrl ?? null);
+  const keepAutoUrl = copyFrom
+    ? null
+    : input.urlChanged
+      ? null
+      : (input.previous?.autoImageUrl ?? null);
   if (input.requestedSource === "custom") {
     return {
       imageSource: "custom",
@@ -288,7 +336,8 @@ export function planTechImage(input: {
   }
   const autoDisplayUrl = input.urlChanged
     ? null
-    : (input.previous?.autoImageUrl ?? (input.previous?.imageSource === "auto" ? input.previous.imageUrl : null));
+    : (input.previous?.autoImageUrl ??
+      (input.previous?.imageSource === "auto" ? input.previous.imageUrl : null));
   return {
     imageSource: "auto",
     copyFrom,
@@ -298,8 +347,14 @@ export function planTechImage(input: {
   };
 }
 
-export function applyTechImagePlan(plan: ImagePlan, copiedUrl: string | null, keepRemote: boolean): StoredImage {
-  const autoImageUrl = plan.copyFrom ? (copiedUrl ?? (keepRemote ? plan.copyFrom : null)) : plan.keepAutoUrl;
+export function applyTechImagePlan(
+  plan: ImagePlan,
+  copiedUrl: string | null,
+  keepRemote: boolean,
+): StoredImage {
+  const autoImageUrl = plan.copyFrom
+    ? (copiedUrl ?? (keepRemote ? plan.copyFrom : null))
+    : plan.keepAutoUrl;
   if (plan.imageSource === "custom") {
     return { imageSource: "custom", imageUrl: plan.customImageUrl, autoImageUrl };
   }
@@ -346,12 +401,17 @@ function toProduct(row: TechRow): TechProduct | null {
 }
 
 async function roleOf(sql: TechSql, userId: string): Promise<string | null> {
-  const rows = await sql<{ role: string | null }>`select role from member_profile where user_id = ${userId}`;
+  const rows = await sql<{
+    role: string | null;
+  }>`select role from member_profile where user_id = ${userId}`;
   return rows[0]?.role ?? null;
 }
 
 async function assertAdmin(sql: TechSql, userId: string): Promise<void> {
-  const decision = techAdminDecision({ signedIn: Boolean(userId), role: await roleOf(sql, userId) });
+  const decision = techAdminDecision({
+    signedIn: Boolean(userId),
+    role: await roleOf(sql, userId),
+  });
   if (!decision.ok) throw new Error(decision.error);
 }
 
@@ -419,7 +479,9 @@ export async function saveTechProduct(
     customImageUrl: parsed.customImageUrl,
     fetchedAutoUrl: urlChanged ? (fetched?.imageUrl ?? null) : undefined,
   });
-  const copied = plan.copyFrom ? await io.copyImage(plan.copyFrom) : { url: null, keepRemote: false };
+  const copied = plan.copyFrom
+    ? await io.copyImage(plan.copyFrom)
+    : { url: null, keepRemote: false };
   const image = applyTechImagePlan(plan, copied.url, copied.keepRemote);
   const sortOrder = parsed.sortOrder ?? previous?.sortOrder ?? (await nextSort(sql));
   const now = io.now().toISOString();
@@ -451,6 +513,11 @@ export async function saveTechProduct(
       where id = ${id}
     `;
   }
+  if (!previous && parsed.position != null) {
+    await placeTechProduct(sql, userId, id, parsed.position);
+    const placed = await readOne(sql, id);
+    if (placed) return placed;
+  }
   return {
     id,
     name: copy.name,
@@ -464,6 +531,53 @@ export async function saveTechProduct(
     createdAt,
     updatedAt: now,
   };
+}
+
+async function writeTechSlots(sql: TechSql, ids: readonly string[]): Promise<void> {
+  for (let index = 0; index < ids.length; index += 1) {
+    const productId = ids[index];
+    if (!productId) continue;
+    await sql`update tech_product set sort_order = ${index + 1} where id = ${productId}`;
+  }
+}
+
+async function applyTechPlacement(sql: TechSql, id: string, position: number): Promise<void> {
+  const products = await listTechProducts(sql);
+  const next = reorderTechIds(
+    products.map((product) => product.id),
+    id,
+    position,
+  );
+  if (!next) throw new Error("That product isn't on the page.");
+  if (!next.changed) return;
+  await writeTechSlots(sql, next.ids);
+}
+
+/**
+ * Put one product in slot `position` (1-based) and renumber `sort_order` to 1..n.
+ * Admin only, same check as save. Out-of-range slots clamp. A non-number throws.
+ */
+export async function placeTechProduct(
+  sql: TechSql,
+  userId: string,
+  id: string,
+  position: unknown,
+): Promise<void> {
+  await assertAdmin(sql, userId);
+  if (!TECH_ID.test(id)) throw new Error("That product isn't on the page.");
+  const parsed = parseChartPosition(position);
+  if (!parsed.ok || parsed.position == null) {
+    throw new Error(parsed.ok ? CHART_POSITION_ERROR : parsed.error);
+  }
+  const slot = parsed.position;
+  const db = sql as TechSql & {
+    transaction?: <T>(run: (tx: TechSql) => Promise<T>) => Promise<T>;
+  };
+  if (typeof db.transaction === "function") {
+    await db.transaction((tx) => applyTechPlacement(tx, id, slot));
+    return;
+  }
+  await applyTechPlacement(sql, id, slot);
 }
 
 export async function deleteTechProduct(sql: TechSql, userId: string, id: string): Promise<void> {

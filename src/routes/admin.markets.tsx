@@ -31,7 +31,7 @@ function AdminMarketsPage() {
       <p className="caption-box">Back end</p>
       <h1 className="mt-4 font-display text-5xl leading-none tracking-wide">Markets</h1>
       <p className="mt-3 max-w-2xl text-sm text-muted">
-        Add a chart, fix the title or caption, move it, replace the picture, or take one down.
+        Add a chart, fix the title or description, move it, replace the picture, or take one down.
         Visitors only see the public page.
       </p>
       <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">

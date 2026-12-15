@@ -31,7 +31,8 @@ export const MARKETS_URL = "https://www.spacebatshow.net/markets";
 
 export const TITLE_MAX = 240;
 
-export const CAPTION_MAX = 180;
+/** Stored in `market_chart.caption`. The admin UI calls this a description. */
+export const CAPTION_MAX = 2_000;
 
 export const ALT_FALLBACK = "Market chart";
 
@@ -134,18 +135,34 @@ export function cleanTitle(raw: unknown): string | { error: string } {
   return trimmed;
 }
 
-/** Optional short line under the title. Same control-character rules as a caption. */
+/**
+ * Optional description under the title. Newlines and tabs stay so the public
+ * page can show line breaks. Other control characters and bidi marks are dropped.
+ * The database column and API field stay `caption`.
+ */
 export function cleanChartCaption(raw: unknown): string | { error: string } {
   if (raw == null) return "";
-  if (typeof raw !== "string") return { error: "Caption needs to be text." };
-  if (raw.length > 1_000) {
-    return { error: `Captions need to be ${CAPTION_MAX} characters or fewer.` };
+  if (typeof raw !== "string") return { error: "Description needs to be text." };
+  if (raw.length > CAPTION_MAX * 4) {
+    return { error: `Descriptions need to be ${CAPTION_MAX} characters or fewer.` };
   }
-  const trimmed = stripControls(raw);
+  const trimmed = stripDescriptionControls(raw);
   if (trimmed.length > CAPTION_MAX) {
-    return { error: `Captions need to be ${CAPTION_MAX} characters or fewer.` };
+    return { error: `Descriptions need to be ${CAPTION_MAX} characters or fewer.` };
   }
   return trimmed;
+}
+
+/** Like a title, except tab and newline are kept. */
+function stripDescriptionControls(raw: string): string {
+  let cleaned = "";
+  for (const char of raw) {
+    const code = char.codePointAt(0) ?? 0;
+    const control = (code <= 31 || code === 127) && code !== 9 && code !== 10;
+    const bidi = (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
+    if (!control && !bidi) cleaned += char;
+  }
+  return cleaned.trim();
 }
 
 /** Alt text follows the title. A blank title still gets a short fallback. */

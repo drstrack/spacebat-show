@@ -287,23 +287,39 @@ describe("markets admin guard", () => {
   });
 });
 
-describe("markets titles and captions", () => {
-  it("strips control and bidi characters and keeps titles and captions short", () => {
+describe("markets titles and descriptions", () => {
+  it("strips control and bidi characters and keeps titles short", () => {
     assert.equal(cleanTitle("  hello \n there \u202e"), "hello  there");
-    assert.equal(cleanChartCaption("  hello \n there "), "hello  there");
     assert.equal(cleanChartCaption(null), "");
     assert.equal(cleanChartCaption(""), "");
     const longTitle = cleanTitle("a".repeat(TITLE_MAX + 1));
     assert.equal(typeof longTitle === "string", false);
     const maxTitle = cleanTitle("a".repeat(TITLE_MAX));
     assert.equal(maxTitle, "a".repeat(TITLE_MAX));
-    const longCaption = cleanChartCaption("a".repeat(CAPTION_MAX + 1));
-    assert.equal(typeof longCaption === "string", false);
     const blank = cleanTitle(" \n\t ");
     assert.deepEqual(blank, { error: "Add a title." });
     assert.equal(altForTitle(""), ALT_FALLBACK);
     assert.equal(altForTitle("   "), ALT_FALLBACK);
     assert.equal(altForTitle("Payroll"), "Payroll");
+  });
+
+  it("allows a description of 2000 characters, keeps line breaks, and rejects a longer one", () => {
+    assert.equal(CAPTION_MAX, 2000);
+    assert.equal(cleanChartCaption("  hello \n there "), "hello \n there");
+    assert.equal(cleanChartCaption("first\r\nsecond\tthird"), "first\nsecond\tthird");
+    const atLimit = cleanChartCaption(`  ${"a".repeat(CAPTION_MAX)}  `);
+    assert.equal(atLimit, "a".repeat(CAPTION_MAX));
+    const over = cleanChartCaption("b".repeat(CAPTION_MAX + 1));
+    assert.deepEqual(over, {
+      error: `Descriptions need to be ${CAPTION_MAX} characters or fewer.`,
+    });
+    const huge = cleanChartCaption("c".repeat(CAPTION_MAX * 4 + 1));
+    assert.deepEqual(huge, {
+      error: `Descriptions need to be ${CAPTION_MAX} characters or fewer.`,
+    });
+    assert.deepEqual(cleanChartCaption(12), { error: "Description needs to be text." });
+    const multiline = cleanChartCaption("line one\nline two");
+    assert.equal(multiline, "line one\nline two");
   });
 });
 
@@ -414,6 +430,12 @@ describe("markets page", () => {
     assert.match(html, /Cumulative SA Total non farm/);
     assert.match(html, /class="markets-caption"/);
     assert.match(html, />2026</);
+    const described = renderMarketSpread([
+      { ...model.charts[0]!, caption: "line one\nline <two> & three" },
+    ]);
+    assert.match(described, /class="markets-caption"/);
+    assert.match(described, /line one\nline &lt;two&gt; &amp; three/);
+    assert.doesNotMatch(described, /<two>/);
     assert.doesNotMatch(html, /aspect-ratio:\s*2\s*\/\s*3/);
     assert.doesNotMatch(html, /aspect-ratio:\s*16\s*\/\s*9/);
     assert.doesNotMatch(html, /comic-panel|comic-page|media-shot|column-count/);
@@ -517,6 +539,9 @@ describe("markets page", () => {
     assert.match(frameBlock, /box-sizing:\s*content-box/);
     assert.match(frameBlock, /background:\s*transparent/);
     assert.doesNotMatch(frameBlock, /aspect-ratio/);
+    const captionCss = markets.slice(markets.indexOf(".markets-caption"));
+    const captionBlock = captionCss.slice(0, captionCss.indexOf("}"));
+    assert.match(captionBlock, /white-space:\s*pre-line/);
     assert.doesNotMatch(markets, /aspect-ratio:\s*2\s*\/\s*3/);
     assert.doesNotMatch(markets, /aspect-ratio:\s*16\s*\/\s*9/);
     assert.match(css, /\.media-shot\s*\{[^}]*aspect-ratio:\s*2\s*\/\s*3/);
