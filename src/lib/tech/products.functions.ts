@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
+import { parseChartPosition } from "@/lib/markets/position";
 import {
   deleteTechProductForUser,
   loadTechPage,
+  placeTechProductForUser,
   previewTechProductForUser,
   saveTechProductForUser,
 } from "@/lib/tech/products.server";
@@ -26,6 +28,23 @@ export const saveTech = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => saveTechProductForUser(context.userId, data));
+
+export const placeTech = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { id?: string; position?: unknown }) => {
+    if (!input || typeof input.id !== "string" || !/^[0-9a-f-]{36}$/i.test(input.id)) {
+      throw new Error("That product isn't on the page.");
+    }
+    const position = parseChartPosition(input.position);
+    if (!position.ok || position.position == null) {
+      throw new Error(position.ok ? "Position # has to be a whole number." : position.error);
+    }
+    return { id: input.id, position: position.position };
+  })
+  .handler(async ({ data, context }) => {
+    await placeTechProductForUser(context.userId, data.id, data.position);
+    return { ok: true as const };
+  });
 
 export const deleteTech = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

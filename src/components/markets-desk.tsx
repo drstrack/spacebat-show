@@ -24,6 +24,10 @@ import {
 } from "@/lib/markets/charts.functions";
 import { parseChartPosition } from "@/lib/markets/position";
 
+/** Same field chrome as the Tech description textarea. */
+const DESCRIPTION_FIELD =
+  "mt-2 w-full rounded-xs border-4 border-ink bg-ivory px-4 py-3 text-base text-ink shadow-[4px_4px_0_0_var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson";
+
 const HEIC_JPEG_QUALITY = 0.95;
 const ACCEPT =
   "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif";
@@ -310,7 +314,7 @@ export function MarketsDesk({ charts }: { charts: readonly PublicChart[] }) {
       <h2 className="mt-4 font-display text-4xl tracking-wide">Add a chart</h2>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
         JPEG, PNG, WebP, GIF, or iPhone HEIC. Up to 25 MB, kept at full quality. The title sits
-        under the chart. The caption is optional.
+        under the chart. The description is optional.
       </p>
       <form className="mt-5 grid gap-4" data-testid="markets-upload" onSubmit={onSubmit}>
         <label className="block text-sm" htmlFor="markets-file">
@@ -335,14 +339,15 @@ export function MarketsDesk({ charts }: { charts: readonly PublicChart[] }) {
             onChange={(event) => setTitle(event.target.value)}
           />
         </label>
-        <label className="block text-sm" htmlFor="markets-caption">
-          Caption <span className="text-muted">(optional)</span>
-          <Input
-            id="markets-caption"
+        <label className="block text-sm" htmlFor="markets-description">
+          Description <span className="text-muted">(optional)</span>
+          <textarea
+            id="markets-description"
             name="caption"
             value={caption}
             maxLength={CAPTION_MAX}
-            className="mt-2"
+            rows={4}
+            className={DESCRIPTION_FIELD}
             onChange={(event) => setCaption(event.target.value)}
           />
         </label>
@@ -411,11 +416,13 @@ export function MarketsDesk({ charts }: { charts: readonly PublicChart[] }) {
                         aria-label={`Title for chart ${index + 1}`}
                         onChange={(event) => setTitleDraft(event.target.value)}
                       />
-                      <Input
+                      <textarea
                         value={captionDraft}
                         maxLength={CAPTION_MAX}
-                        aria-label={`Caption for chart ${index + 1}`}
-                        placeholder="Caption (optional)"
+                        rows={4}
+                        aria-label={`Description for chart ${index + 1}`}
+                        placeholder="Description (optional)"
+                        className={DESCRIPTION_FIELD}
                         onChange={(event) => setCaptionDraft(event.target.value)}
                       />
                       <div className="flex flex-wrap gap-2">
@@ -436,7 +443,9 @@ export function MarketsDesk({ charts }: { charts: readonly PublicChart[] }) {
                   ) : (
                     <>
                       <p className="truncate text-sm text-ink">{chart.title}</p>
-                      <p className="truncate text-sm text-muted">{chart.caption || "No caption"}</p>
+                      <p className="truncate text-sm text-muted">
+                        {chart.caption || "No description"}
+                      </p>
                     </>
                   )}
                 </div>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getBearerToken } from "@/lib/auth/client";
 import { classifyUpload } from "@/lib/chat/uploads";
+import { parseChartPosition } from "@/lib/markets/position";
 import {
   parseImageUrl,
   safeImageUrl,
@@ -17,7 +18,7 @@ import {
   type TechImageSource,
   type TechProduct,
 } from "@/lib/tech/products";
-import { deleteTech, previewTechLink, saveTech } from "@/lib/tech/products.functions";
+import { deleteTech, placeTech, previewTechLink, saveTech } from "@/lib/tech/products.functions";
 
 type FormState = {
   id: string;
@@ -30,6 +31,7 @@ type FormState = {
   pasteUrl: string;
   recommendedBy: "" | TechHost;
   sortOrder: string;
+  position: string;
 };
 
 function emptyForm(viewerHost: "john" | "dan" | null): FormState {
@@ -44,6 +46,7 @@ function emptyForm(viewerHost: "john" | "dan" | null): FormState {
     pasteUrl: "",
     recommendedBy: viewerHost ?? "",
     sortOrder: "",
+    position: "",
   };
 }
 
@@ -91,12 +94,14 @@ export function TechGrid({
   onEdit,
   onDelete,
   onMove,
+  onPlace,
   controlsDisabled = false,
 }: {
   products: readonly TechProduct[];
   onEdit?: (product: TechProduct) => void;
   onDelete?: (product: TechProduct) => void;
   onMove?: (product: TechProduct, direction: "earlier" | "later") => void;
+  onPlace?: (product: TechProduct, position: string) => void;
   controlsDisabled?: boolean;
 }) {
   return (
@@ -105,9 +110,11 @@ export function TechGrid({
         <TechCard
           key={product.id}
           product={product}
+          slot={index + 1}
           onEdit={onEdit}
           onDelete={onDelete}
           onMove={onMove}
+          onPlace={onPlace}
           canMoveEarlier={index > 0}
           canMoveLater={index < products.length - 1}
           controlsDisabled={controlsDisabled}
@@ -119,17 +126,21 @@ export function TechGrid({
 
 function TechCard({
   product,
+  slot,
   onEdit,
   onDelete,
   onMove,
+  onPlace,
   canMoveEarlier,
   canMoveLater,
   controlsDisabled,
 }: {
   product: TechProduct;
+  slot: number;
   onEdit?: (product: TechProduct) => void;
   onDelete?: (product: TechProduct) => void;
   onMove?: (product: TechProduct, direction: "earlier" | "later") => void;
+  onPlace?: (product: TechProduct, position: string) => void;
   canMoveEarlier?: boolean;
   canMoveLater?: boolean;
   controlsDisabled?: boolean;
@@ -168,35 +179,87 @@ function TechCard({
           </a>
         ) : null}
         {onEdit && onDelete ? (
-          <div className="flex flex-wrap gap-2">
-            {onMove ? (
-              <>
+          <div className="flex flex-col gap-2">
+            {onPlace ? (
+              <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const field = event.currentTarget.elements.namedItem("position");
+                  const raw = field instanceof HTMLInputElement ? field.value : "";
+                  onPlace(product, raw);
+                }}
+              >
+                <label
+                  className="flex items-center gap-2 text-sm"
+                  htmlFor={`tech-position-${product.id}`}
+                >
+                  Position #
+                  <Input
+                    key={`${product.id}-${slot}`}
+                    id={`tech-position-${product.id}`}
+                    name="position"
+                    defaultValue={String(slot)}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={9}
+                    aria-label={`Position # for ${product.name}`}
+                    className="h-10 w-20 px-2"
+                  />
+                </label>
                 <Button
-                  type="button"
+                  type="submit"
+                  size="sm"
                   variant="secondary"
-                  size="sm"
-                  disabled={controlsDisabled || !canMoveEarlier}
-                  onClick={() => onMove(product, "earlier")}
+                  disabled={controlsDisabled}
+                  aria-label={`Move ${product.name}`}
                 >
-                  Move up
+                  Move
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={controlsDisabled || !canMoveLater}
-                  onClick={() => onMove(product, "later")}
-                >
-                  Move down
-                </Button>
-              </>
+              </form>
             ) : null}
-            <Button type="button" variant="secondary" size="sm" disabled={controlsDisabled} onClick={() => onEdit(product)}>
-              Edit
-            </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={controlsDisabled} onClick={() => onDelete(product)}>
-              Delete
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {onMove ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={controlsDisabled || !canMoveEarlier}
+                    onClick={() => onMove(product, "earlier")}
+                  >
+                    Earlier
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={controlsDisabled || !canMoveLater}
+                    onClick={() => onMove(product, "later")}
+                  >
+                    Later
+                  </Button>
+                </>
+              ) : null}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={controlsDisabled}
+                onClick={() => onEdit(product)}
+              >
+                Edit
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={controlsDisabled}
+                onClick={() => onDelete(product)}
+              >
+                Delete
+              </Button>
+            </div>
           </div>
         ) : null}
       </div>
@@ -220,7 +283,9 @@ function TechShotInner({ src }: { src: string | null }) {
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className="px-4 text-center font-display text-2xl tracking-wide text-faint">No picture yet</span>
+        <span className="px-4 text-center font-display text-2xl tracking-wide text-faint">
+          No picture yet
+        </span>
       )}
     </div>
   );
@@ -264,6 +329,7 @@ export function TechDesk({
       pasteUrl: "",
       recommendedBy: product.recommendedBy ?? "",
       sortOrder: String(product.sortOrder),
+      position: "",
     });
     lookedUp.current = product.productUrl;
     setOpen(true);
@@ -299,6 +365,14 @@ export function TechDesk({
   async function onSave(event: FormEvent) {
     event.preventDefault();
     setError("");
+    const adding = form.id === "";
+    if (adding && form.position.trim() !== "") {
+      const parsed = parseChartPosition(form.position);
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
+      }
+    }
     setBusy("save");
     try {
       const sort = form.sortOrder.trim();
@@ -311,7 +385,8 @@ export function TechDesk({
           imageSource: form.imageSource,
           customImageUrl: form.imageSource === "custom" ? form.customImageUrl : "",
           recommendedBy: form.recommendedBy || null,
-          sortOrder: sort === "" ? null : Number(sort),
+          sortOrder: adding || sort === "" ? null : Number(sort),
+          position: adding && form.position.trim() !== "" ? form.position.trim() : null,
         },
       });
       setOpen(false);
@@ -357,13 +432,36 @@ export function TechDesk({
       return;
     }
     setError("");
-    setForm((current) => ({ ...current, imageSource: "custom", customImageUrl: image, pasteUrl: "" }));
+    setForm((current) => ({
+      ...current,
+      imageSource: "custom",
+      customImageUrl: image,
+      pasteUrl: "",
+    }));
   }
 
   const preview =
     form.imageSource === "custom" && form.customImageUrl
       ? safeImageUrl(form.customImageUrl)
       : safeImageUrl(form.autoImageUrl);
+
+  async function place(product: TechProduct, raw: string) {
+    setError("");
+    const parsed = parseChartPosition(raw);
+    if (!parsed.ok || parsed.position == null) {
+      setError(parsed.ok ? "Position # has to be a whole number." : parsed.error);
+      return;
+    }
+    setBusy("move");
+    try {
+      await placeTech({ data: { id: product.id, position: parsed.position } });
+      await router.invalidate();
+    } catch (err) {
+      setError(errorText(err, "That didn't move."));
+    } finally {
+      setBusy("");
+    }
+  }
 
   async function move(product: TechProduct, direction: "earlier" | "later") {
     const index = products.findIndex((row) => row.id === product.id);
@@ -395,7 +493,9 @@ export function TechDesk({
 
       {open ? (
         <form id="tech-form" className="panel mt-4 bg-paper p-4 sm:p-6" onSubmit={onSave}>
-          <h2 className="font-display text-4xl tracking-wide">{form.id ? "Edit product" : "Add a product"}</h2>
+          <h2 className="font-display text-4xl tracking-wide">
+            {form.id ? "Edit product" : "Add a product"}
+          </h2>
           <div className="mt-4 grid gap-4">
             <label className="grid gap-2 text-sm font-medium">
               Product link
@@ -405,13 +505,20 @@ export function TechDesk({
                 inputMode="url"
                 autoComplete="off"
                 placeholder="https://"
-                onChange={(event) => setForm((current) => ({ ...current, productUrl: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, productUrl: event.target.value }))
+                }
                 onBlur={() => void lookUp(form.productUrl)}
                 required
               />
             </label>
             <div>
-              <Button type="button" variant="secondary" disabled={busy !== ""} onClick={() => void lookUp(form.productUrl)}>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy !== ""}
+                onClick={() => void lookUp(form.productUrl)}
+              >
                 {busy === "lookup" ? "Looking up" : "Find picture"}
               </Button>
             </div>
@@ -420,7 +527,9 @@ export function TechDesk({
               <Input
                 value={form.name}
                 maxLength={120}
-                onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, name: event.target.value }))
+                }
                 required
               />
             </label>
@@ -430,7 +539,9 @@ export function TechDesk({
                 value={form.description}
                 maxLength={2000}
                 rows={4}
-                onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, description: event.target.value }))
+                }
                 className="w-full rounded-xs border-4 border-ink bg-ivory px-4 py-3 text-base text-ink shadow-[4px_4px_0_0_var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
               />
             </label>
@@ -452,15 +563,41 @@ export function TechDesk({
                 <option value="both">John and Dan</option>
               </select>
             </label>
-            <label className="grid gap-2 text-sm font-medium">
-              Sort order
-              <Input
-                value={form.sortOrder}
-                inputMode="numeric"
-                placeholder="Lower numbers show first"
-                onChange={(event) => setForm((current) => ({ ...current, sortOrder: event.target.value }))}
-              />
-            </label>
+            {form.id ? (
+              <label className="grid gap-2 text-sm font-medium">
+                Sort order
+                <Input
+                  value={form.sortOrder}
+                  inputMode="numeric"
+                  placeholder="Lower numbers show first"
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, sortOrder: event.target.value }))
+                  }
+                />
+              </label>
+            ) : (
+              <div className="grid gap-2">
+                <label className="grid gap-2 text-sm font-medium" htmlFor="tech-add-position">
+                  Position # <span className="font-normal text-muted">(optional)</span>
+                  <Input
+                    id="tech-add-position"
+                    value={form.position}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={9}
+                    placeholder="Blank adds at the end"
+                    aria-describedby="tech-add-position-help"
+                    onChange={(event) =>
+                      setForm((current) => ({ ...current, position: event.target.value }))
+                    }
+                  />
+                </label>
+                <p id="tech-add-position-help" className="text-sm text-muted">
+                  Leave blank to add at the end. 1 is the first product. A number past the end is
+                  added at the end.
+                </p>
+              </div>
+            )}
             <div>
               <p className="text-sm font-medium">Picture</p>
               <div className="mt-2 max-w-sm overflow-hidden border-4 border-ink bg-ivory">
@@ -474,7 +611,12 @@ export function TechDesk({
                     : "No picture on that page yet. Upload one, or paste an image URL."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button type="button" variant="secondary" disabled={busy !== ""} onClick={() => fileRef.current?.click()}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy !== ""}
+                  onClick={() => fileRef.current?.click()}
+                >
                   {busy === "upload" ? "Uploading" : "Upload picture"}
                 </Button>
                 {form.autoImageUrl && form.imageSource === "custom" ? (
@@ -504,7 +646,9 @@ export function TechDesk({
                   inputMode="url"
                   placeholder="Or paste an image URL"
                   aria-label="Image URL"
-                  onChange={(event) => setForm((current) => ({ ...current, pasteUrl: event.target.value }))}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, pasteUrl: event.target.value }))
+                  }
                 />
                 <Button type="button" variant="ghost" className="shrink-0" onClick={usePasted}>
                   Use this picture
@@ -533,6 +677,7 @@ export function TechDesk({
             onEdit={startEdit}
             onDelete={setPending}
             onMove={(product, direction) => void move(product, direction)}
+            onPlace={(product, position) => void place(product, position)}
             controlsDisabled={busy !== ""}
           />
         )}
