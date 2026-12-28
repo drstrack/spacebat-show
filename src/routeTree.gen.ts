@@ -23,6 +23,7 @@ import { Route as StoryRouteImport } from './routes/story'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as TechRouteImport } from './routes/tech'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminChatRouteImport } from './routes/admin.chat'
 import { Route as AdminMarketsRouteImport } from './routes/admin.markets'
 import { Route as AdminMoviesRouteImport } from './routes/admin.movies'
@@ -37,6 +38,8 @@ import { Route as PodcastIndexRouteImport } from './routes/podcast.index'
 import { Route as PodcastSlugRouteImport } from './routes/podcast.$slug'
 import { Route as ApiAlertsRunRouteImport } from './routes/api/alerts/run'
 import { Route as ApiAlertsStatusRouteImport } from './routes/api/alerts/status'
+import { Route as ApiAnalyticsIndexRouteImport } from './routes/api/analytics/index'
+import { Route as ApiAnalyticsSummaryRouteImport } from './routes/api/analytics/summary'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiChatPresenceRouteImport } from './routes/api/chat/presence'
 import { Route as ApiChatUploadRouteImport } from './routes/api/chat/upload'
@@ -117,6 +120,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminChatRoute = AdminChatRouteImport.update({
   id: '/chat',
   path: '/chat',
@@ -187,6 +195,16 @@ const ApiAlertsStatusRoute = ApiAlertsStatusRouteImport.update({
   path: '/api/alerts/status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAnalyticsIndexRoute = ApiAnalyticsIndexRouteImport.update({
+  id: '/api/analytics/',
+  path: '/api/analytics/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAnalyticsSummaryRoute = ApiAnalyticsSummaryRouteImport.update({
+  id: '/api/analytics/summary',
+  path: '/api/analytics/summary',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -247,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/story': typeof StoryRoute
   '/subscribe': typeof SubscribeRoute
   '/tech': typeof TechRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/chat': typeof AdminChatRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/movies': typeof AdminMoviesRoute
@@ -262,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/podcast/': typeof PodcastIndexRoute
   '/api/alerts/run': typeof ApiAlertsRunRoute
   '/api/alerts/status': typeof ApiAlertsStatusRoute
+  '/api/analytics/summary': typeof ApiAnalyticsSummaryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
@@ -271,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
   '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
   '/api/tech/upload': typeof ApiTechUploadRoute
+  '/api/analytics/': typeof ApiAnalyticsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -285,6 +306,7 @@ export interface FileRoutesByTo {
   '/story': typeof StoryRoute
   '/subscribe': typeof SubscribeRoute
   '/tech': typeof TechRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/chat': typeof AdminChatRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/movies': typeof AdminMoviesRoute
@@ -300,6 +322,7 @@ export interface FileRoutesByTo {
   '/podcast': typeof PodcastIndexRoute
   '/api/alerts/run': typeof ApiAlertsRunRoute
   '/api/alerts/status': typeof ApiAlertsStatusRoute
+  '/api/analytics/summary': typeof ApiAnalyticsSummaryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
@@ -309,6 +332,7 @@ export interface FileRoutesByTo {
   '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
   '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
   '/api/tech/upload': typeof ApiTechUploadRoute
+  '/api/analytics': typeof ApiAnalyticsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -325,6 +349,7 @@ export interface FileRoutesById {
   '/story': typeof StoryRoute
   '/subscribe': typeof SubscribeRoute
   '/tech': typeof TechRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/chat': typeof AdminChatRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/movies': typeof AdminMoviesRoute
@@ -340,6 +365,7 @@ export interface FileRoutesById {
   '/podcast/': typeof PodcastIndexRoute
   '/api/alerts/run': typeof ApiAlertsRunRoute
   '/api/alerts/status': typeof ApiAlertsStatusRoute
+  '/api/analytics/summary': typeof ApiAnalyticsSummaryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
@@ -349,6 +375,7 @@ export interface FileRoutesById {
   '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
   '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
   '/api/tech/upload': typeof ApiTechUploadRoute
+  '/api/analytics/': typeof ApiAnalyticsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -366,6 +393,7 @@ export interface FileRouteTypes {
     | '/story'
     | '/subscribe'
     | '/tech'
+    | '/admin/analytics'
     | '/admin/chat'
     | '/admin/markets'
     | '/admin/movies'
@@ -381,6 +409,7 @@ export interface FileRouteTypes {
     | '/podcast/'
     | '/api/alerts/run'
     | '/api/alerts/status'
+    | '/api/analytics/summary'
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
@@ -390,6 +419,7 @@ export interface FileRouteTypes {
     | '/api/memorabilia/direct'
     | '/api/memorabilia/upload'
     | '/api/tech/upload'
+    | '/api/analytics/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -404,6 +434,7 @@ export interface FileRouteTypes {
     | '/story'
     | '/subscribe'
     | '/tech'
+    | '/admin/analytics'
     | '/admin/chat'
     | '/admin/markets'
     | '/admin/movies'
@@ -419,6 +450,7 @@ export interface FileRouteTypes {
     | '/podcast'
     | '/api/alerts/run'
     | '/api/alerts/status'
+    | '/api/analytics/summary'
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
@@ -428,6 +460,7 @@ export interface FileRouteTypes {
     | '/api/memorabilia/direct'
     | '/api/memorabilia/upload'
     | '/api/tech/upload'
+    | '/api/analytics'
   id:
     | '__root__'
     | '/'
@@ -443,6 +476,7 @@ export interface FileRouteTypes {
     | '/story'
     | '/subscribe'
     | '/tech'
+    | '/admin/analytics'
     | '/admin/chat'
     | '/admin/markets'
     | '/admin/movies'
@@ -458,6 +492,7 @@ export interface FileRouteTypes {
     | '/podcast/'
     | '/api/alerts/run'
     | '/api/alerts/status'
+    | '/api/analytics/summary'
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
@@ -467,6 +502,7 @@ export interface FileRouteTypes {
     | '/api/memorabilia/direct'
     | '/api/memorabilia/upload'
     | '/api/tech/upload'
+    | '/api/analytics/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -492,6 +528,7 @@ export interface RootRouteChildren {
   PodcastIndexRoute: typeof PodcastIndexRoute
   ApiAlertsRunRoute: typeof ApiAlertsRunRoute
   ApiAlertsStatusRoute: typeof ApiAlertsStatusRoute
+  ApiAnalyticsSummaryRoute: typeof ApiAnalyticsSummaryRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiChatPresenceRoute: typeof ApiChatPresenceRoute
   ApiChatUploadRoute: typeof ApiChatUploadRoute
@@ -501,6 +538,7 @@ export interface RootRouteChildren {
   ApiMemorabiliaDirectRoute: typeof ApiMemorabiliaDirectRoute
   ApiMemorabiliaUploadRoute: typeof ApiMemorabiliaUploadRoute
   ApiTechUploadRoute: typeof ApiTechUploadRoute
+  ApiAnalyticsIndexRoute: typeof ApiAnalyticsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -603,6 +641,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/analytics': {
+      id: '/admin/analytics'
+      path: '/analytics'
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AdminAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/chat': {
       id: '/admin/chat'
       path: '/chat'
@@ -701,6 +746,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAlertsStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/analytics/': {
+      id: '/api/analytics/'
+      path: '/api/analytics'
+      fullPath: '/api/analytics/'
+      preLoaderRoute: typeof ApiAnalyticsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/analytics/summary': {
+      id: '/api/analytics/summary'
+      path: '/api/analytics/summary'
+      fullPath: '/api/analytics/summary'
+      preLoaderRoute: typeof ApiAnalyticsSummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -768,6 +827,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminChatRoute: typeof AdminChatRoute
   AdminMarketsRoute: typeof AdminMarketsRoute
   AdminMoviesRoute: typeof AdminMoviesRoute
@@ -777,6 +837,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminChatRoute: AdminChatRoute,
   AdminMarketsRoute: AdminMarketsRoute,
   AdminMoviesRoute: AdminMoviesRoute,
@@ -810,6 +871,7 @@ const rootRouteChildren: RootRouteChildren = {
   PodcastIndexRoute: PodcastIndexRoute,
   ApiAlertsRunRoute: ApiAlertsRunRoute,
   ApiAlertsStatusRoute: ApiAlertsStatusRoute,
+  ApiAnalyticsSummaryRoute: ApiAnalyticsSummaryRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiChatPresenceRoute: ApiChatPresenceRoute,
   ApiChatUploadRoute: ApiChatUploadRoute,
@@ -819,6 +881,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMemorabiliaDirectRoute: ApiMemorabiliaDirectRoute,
   ApiMemorabiliaUploadRoute: ApiMemorabiliaUploadRoute,
   ApiTechUploadRoute: ApiTechUploadRoute,
+  ApiAnalyticsIndexRoute: ApiAnalyticsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

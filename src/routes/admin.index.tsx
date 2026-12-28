@@ -100,6 +100,13 @@ function AdminPage() {
           Show schedule
         </Link>
         <Link
+          to="/admin/analytics"
+          search={{ range: "7d" }}
+          className="font-display text-2xl tracking-wide text-crimson hover:underline"
+        >
+          Site analytics
+        </Link>
+        <Link
           to="/comic/collection"
           className="font-display text-2xl tracking-wide text-crimson hover:underline"
         >
