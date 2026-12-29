@@ -58,9 +58,15 @@ function installBrowser(hostname: string, hrefPath = "/") {
   return { scripts, dataLayer, location };
 }
 
+function dataLayerArgs(entry: unknown): unknown[] {
+  assert.equal(Array.isArray(entry), false);
+  assert.equal(Object.prototype.toString.call(entry), "[object Arguments]");
+  return Array.from(entry as ArrayLike<unknown>);
+}
+
 function pageViews(dataLayer: unknown[]): unknown[][] {
-  return dataLayer.filter((entry): entry is unknown[] => {
-    return Array.isArray(entry) && entry[0] === "event" && entry[1] === "page_view";
+  return dataLayer.map(dataLayerArgs).filter((entry) => {
+    return entry[0] === "event" && entry[1] === "page_view";
   });
 }
 
@@ -145,9 +151,13 @@ describe("google analytics page views", () => {
     assert.equal(browser.scripts[0]?.src, "https://www.googletagmanager.com/gtag/js?id=G-MHVXJPBY2B");
     assert.equal(browser.scripts[0]?.async, true);
 
-    const config = browser.dataLayer.find(
-      (entry) => Array.isArray(entry) && entry[0] === "config",
-    ) as unknown[] | undefined;
+    for (const entry of browser.dataLayer) {
+      dataLayerArgs(entry);
+    }
+
+    const config = browser.dataLayer
+      .map(dataLayerArgs)
+      .find((entry) => entry[0] === "config");
     assert.deepEqual(config, [
       "config",
       "G-MHVXJPBY2B",
@@ -161,7 +171,7 @@ describe("google analytics page views", () => {
       "page_view",
       {
         page_path: "/podcast",
-        page_location: "https://www.spacebatshow.net/podcast",
+        page_location: "https://www.spacebatshow.net/podcast?utm_source=x",
         page_title: "SpaceBat",
       },
     ]);

@@ -58,8 +58,10 @@ function ensureGtag(): GtagFn | null {
   if (!shouldLoadGoogleAnalytics()) return null;
   window.dataLayer = window.dataLayer || [];
   if (typeof window.gtag !== "function") {
-    window.gtag = function gtag(...args: unknown[]) {
-      window.dataLayer?.push(args);
+    window.gtag = function gtag() {
+      // gtag.js only processes Arguments objects, matching Google's snippet.
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer?.push(arguments);
     };
   }
   const src = gaScriptSrc();
@@ -99,7 +101,7 @@ export function trackGoogleAnalyticsPageView(rawPath: string): boolean {
   lastTrackedPath = path;
   gtag("event", "page_view", {
     page_path: path,
-    page_location: `${window.location.origin}${path}`,
+    page_location: window.location.href,
     page_title: typeof document !== "undefined" ? document.title : "",
   });
   return true;
