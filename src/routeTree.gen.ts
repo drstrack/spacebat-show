@@ -15,22 +15,40 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as HostsRouteImport } from './routes/hosts'
 import { Route as ListenRouteImport } from './routes/listen'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MarketsRouteImport } from './routes/markets'
 import { Route as MerchRouteImport } from './routes/merch'
+import { Route as MoviesRouteImport } from './routes/movies'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StoryRouteImport } from './routes/story'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
+import { Route as TechRouteImport } from './routes/tech'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminChatRouteImport } from './routes/admin.chat'
+import { Route as AdminMarketsRouteImport } from './routes/admin.markets'
+import { Route as AdminMoviesRouteImport } from './routes/admin.movies'
+import { Route as AdminScheduleRouteImport } from './routes/admin.schedule'
+import { Route as AdminTechRouteImport } from './routes/admin.tech'
 import { Route as ChatIndexRouteImport } from './routes/chat.index'
 import { Route as ChatPopoutRouteImport } from './routes/chat.popout'
+import { Route as ComicCollectionRouteImport } from './routes/comic.collection'
 import { Route as EpisodesIndexRouteImport } from './routes/episodes.index'
 import { Route as EpisodesSlugRouteImport } from './routes/episodes.$slug'
 import { Route as PodcastIndexRouteImport } from './routes/podcast.index'
 import { Route as PodcastSlugRouteImport } from './routes/podcast.$slug'
 import { Route as ApiAlertsRunRouteImport } from './routes/api/alerts/run'
+import { Route as ApiAlertsStatusRouteImport } from './routes/api/alerts/status'
+import { Route as ApiAnalyticsIndexRouteImport } from './routes/api/analytics/index'
+import { Route as ApiAnalyticsSummaryRouteImport } from './routes/api/analytics/summary'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiChatPresenceRouteImport } from './routes/api/chat/presence'
 import { Route as ApiChatUploadRouteImport } from './routes/api/chat/upload'
+import { Route as ApiMarketsDirectRouteImport } from './routes/api/markets/direct'
+import { Route as ApiMarketsUploadRouteImport } from './routes/api/markets/upload'
+import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
+import { Route as ApiMemorabiliaDirectRouteImport } from './routes/api/memorabilia/direct'
+import { Route as ApiMemorabiliaUploadRouteImport } from './routes/api/memorabilia/upload'
+import { Route as ApiTechUploadRouteImport } from './routes/api/tech/upload'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -62,9 +80,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MarketsRoute = MarketsRouteImport.update({
+  id: '/markets',
+  path: '/markets',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MerchRoute = MerchRouteImport.update({
   id: '/merch',
   path: '/merch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MoviesRoute = MoviesRouteImport.update({
+  id: '/movies',
+  path: '/movies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -82,14 +110,44 @@ const SubscribeRoute = SubscribeRouteImport.update({
   path: '/subscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TechRoute = TechRouteImport.update({
+  id: '/tech',
+  path: '/tech',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminChatRoute = AdminChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMarketsRoute = AdminMarketsRouteImport.update({
+  id: '/markets',
+  path: '/markets',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMoviesRoute = AdminMoviesRouteImport.update({
+  id: '/movies',
+  path: '/movies',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminScheduleRoute = AdminScheduleRouteImport.update({
+  id: '/schedule',
+  path: '/schedule',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTechRoute = AdminTechRouteImport.update({
+  id: '/tech',
+  path: '/tech',
   getParentRoute: () => AdminRoute,
 } as any)
 const ChatIndexRoute = ChatIndexRouteImport.update({
@@ -100,6 +158,11 @@ const ChatIndexRoute = ChatIndexRouteImport.update({
 const ChatPopoutRoute = ChatPopoutRouteImport.update({
   id: '/chat/popout',
   path: '/chat/popout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComicCollectionRoute = ComicCollectionRouteImport.update({
+  id: '/comic/collection',
+  path: '/comic/collection',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EpisodesIndexRoute = EpisodesIndexRouteImport.update({
@@ -127,6 +190,21 @@ const ApiAlertsRunRoute = ApiAlertsRunRouteImport.update({
   path: '/api/alerts/run',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAlertsStatusRoute = ApiAlertsStatusRouteImport.update({
+  id: '/api/alerts/status',
+  path: '/api/alerts/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAnalyticsIndexRoute = ApiAnalyticsIndexRouteImport.update({
+  id: '/api/analytics/',
+  path: '/api/analytics/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAnalyticsSummaryRoute = ApiAnalyticsSummaryRouteImport.update({
+  id: '/api/analytics/summary',
+  path: '/api/analytics/summary',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -142,6 +220,36 @@ const ApiChatUploadRoute = ApiChatUploadRouteImport.update({
   path: '/api/chat/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMarketsDirectRoute = ApiMarketsDirectRouteImport.update({
+  id: '/api/markets/direct',
+  path: '/api/markets/direct',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMarketsUploadRoute = ApiMarketsUploadRouteImport.update({
+  id: '/api/markets/upload',
+  path: '/api/markets/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMediaUploadRoute = ApiMediaUploadRouteImport.update({
+  id: '/api/media/upload',
+  path: '/api/media/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMemorabiliaDirectRoute = ApiMemorabiliaDirectRouteImport.update({
+  id: '/api/memorabilia/direct',
+  path: '/api/memorabilia/direct',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMemorabiliaUploadRoute = ApiMemorabiliaUploadRouteImport.update({
+  id: '/api/memorabilia/upload',
+  path: '/api/memorabilia/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTechUploadRoute = ApiTechUploadRouteImport.update({
+  id: '/api/tech/upload',
+  path: '/api/tech/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -150,12 +258,21 @@ export interface FileRoutesByFullPath {
   '/hosts': typeof HostsRoute
   '/listen': typeof ListenRoute
   '/login': typeof LoginRoute
+  '/markets': typeof MarketsRoute
   '/merch': typeof MerchRoute
+  '/movies': typeof MoviesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/story': typeof StoryRoute
   '/subscribe': typeof SubscribeRoute
+  '/tech': typeof TechRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/markets': typeof AdminMarketsRoute
+  '/admin/movies': typeof AdminMoviesRoute
+  '/admin/schedule': typeof AdminScheduleRoute
+  '/admin/tech': typeof AdminTechRoute
   '/chat/popout': typeof ChatPopoutRoute
+  '/comic/collection': typeof ComicCollectionRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/podcast/$slug': typeof PodcastSlugRoute
   '/admin/': typeof AdminIndexRoute
@@ -163,9 +280,18 @@ export interface FileRoutesByFullPath {
   '/episodes/': typeof EpisodesIndexRoute
   '/podcast/': typeof PodcastIndexRoute
   '/api/alerts/run': typeof ApiAlertsRunRoute
+  '/api/alerts/status': typeof ApiAlertsStatusRoute
+  '/api/analytics/summary': typeof ApiAnalyticsSummaryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
+  '/api/markets/direct': typeof ApiMarketsDirectRoute
+  '/api/markets/upload': typeof ApiMarketsUploadRoute
+  '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
+  '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
+  '/api/tech/upload': typeof ApiTechUploadRoute
+  '/api/analytics/': typeof ApiAnalyticsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -173,12 +299,21 @@ export interface FileRoutesByTo {
   '/hosts': typeof HostsRoute
   '/listen': typeof ListenRoute
   '/login': typeof LoginRoute
+  '/markets': typeof MarketsRoute
   '/merch': typeof MerchRoute
+  '/movies': typeof MoviesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/story': typeof StoryRoute
   '/subscribe': typeof SubscribeRoute
+  '/tech': typeof TechRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/markets': typeof AdminMarketsRoute
+  '/admin/movies': typeof AdminMoviesRoute
+  '/admin/schedule': typeof AdminScheduleRoute
+  '/admin/tech': typeof AdminTechRoute
   '/chat/popout': typeof ChatPopoutRoute
+  '/comic/collection': typeof ComicCollectionRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/podcast/$slug': typeof PodcastSlugRoute
   '/admin': typeof AdminIndexRoute
@@ -186,9 +321,18 @@ export interface FileRoutesByTo {
   '/episodes': typeof EpisodesIndexRoute
   '/podcast': typeof PodcastIndexRoute
   '/api/alerts/run': typeof ApiAlertsRunRoute
+  '/api/alerts/status': typeof ApiAlertsStatusRoute
+  '/api/analytics/summary': typeof ApiAnalyticsSummaryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
+  '/api/markets/direct': typeof ApiMarketsDirectRoute
+  '/api/markets/upload': typeof ApiMarketsUploadRoute
+  '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
+  '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
+  '/api/tech/upload': typeof ApiTechUploadRoute
+  '/api/analytics': typeof ApiAnalyticsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -198,12 +342,21 @@ export interface FileRoutesById {
   '/hosts': typeof HostsRoute
   '/listen': typeof ListenRoute
   '/login': typeof LoginRoute
+  '/markets': typeof MarketsRoute
   '/merch': typeof MerchRoute
+  '/movies': typeof MoviesRoute
   '/reset-password': typeof ResetPasswordRoute
   '/story': typeof StoryRoute
   '/subscribe': typeof SubscribeRoute
+  '/tech': typeof TechRoute
+  '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/chat': typeof AdminChatRoute
+  '/admin/markets': typeof AdminMarketsRoute
+  '/admin/movies': typeof AdminMoviesRoute
+  '/admin/schedule': typeof AdminScheduleRoute
+  '/admin/tech': typeof AdminTechRoute
   '/chat/popout': typeof ChatPopoutRoute
+  '/comic/collection': typeof ComicCollectionRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/podcast/$slug': typeof PodcastSlugRoute
   '/admin/': typeof AdminIndexRoute
@@ -211,9 +364,18 @@ export interface FileRoutesById {
   '/episodes/': typeof EpisodesIndexRoute
   '/podcast/': typeof PodcastIndexRoute
   '/api/alerts/run': typeof ApiAlertsRunRoute
+  '/api/alerts/status': typeof ApiAlertsStatusRoute
+  '/api/analytics/summary': typeof ApiAnalyticsSummaryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chat/presence': typeof ApiChatPresenceRoute
   '/api/chat/upload': typeof ApiChatUploadRoute
+  '/api/markets/direct': typeof ApiMarketsDirectRoute
+  '/api/markets/upload': typeof ApiMarketsUploadRoute
+  '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/memorabilia/direct': typeof ApiMemorabiliaDirectRoute
+  '/api/memorabilia/upload': typeof ApiMemorabiliaUploadRoute
+  '/api/tech/upload': typeof ApiTechUploadRoute
+  '/api/analytics/': typeof ApiAnalyticsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -224,12 +386,21 @@ export interface FileRouteTypes {
     | '/hosts'
     | '/listen'
     | '/login'
+    | '/markets'
     | '/merch'
+    | '/movies'
     | '/reset-password'
     | '/story'
     | '/subscribe'
+    | '/tech'
+    | '/admin/analytics'
     | '/admin/chat'
+    | '/admin/markets'
+    | '/admin/movies'
+    | '/admin/schedule'
+    | '/admin/tech'
     | '/chat/popout'
+    | '/comic/collection'
     | '/episodes/$slug'
     | '/podcast/$slug'
     | '/admin/'
@@ -237,9 +408,18 @@ export interface FileRouteTypes {
     | '/episodes/'
     | '/podcast/'
     | '/api/alerts/run'
+    | '/api/alerts/status'
+    | '/api/analytics/summary'
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
+    | '/api/markets/direct'
+    | '/api/markets/upload'
+    | '/api/media/upload'
+    | '/api/memorabilia/direct'
+    | '/api/memorabilia/upload'
+    | '/api/tech/upload'
+    | '/api/analytics/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -247,12 +427,21 @@ export interface FileRouteTypes {
     | '/hosts'
     | '/listen'
     | '/login'
+    | '/markets'
     | '/merch'
+    | '/movies'
     | '/reset-password'
     | '/story'
     | '/subscribe'
+    | '/tech'
+    | '/admin/analytics'
     | '/admin/chat'
+    | '/admin/markets'
+    | '/admin/movies'
+    | '/admin/schedule'
+    | '/admin/tech'
     | '/chat/popout'
+    | '/comic/collection'
     | '/episodes/$slug'
     | '/podcast/$slug'
     | '/admin'
@@ -260,9 +449,18 @@ export interface FileRouteTypes {
     | '/episodes'
     | '/podcast'
     | '/api/alerts/run'
+    | '/api/alerts/status'
+    | '/api/analytics/summary'
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
+    | '/api/markets/direct'
+    | '/api/markets/upload'
+    | '/api/media/upload'
+    | '/api/memorabilia/direct'
+    | '/api/memorabilia/upload'
+    | '/api/tech/upload'
+    | '/api/analytics'
   id:
     | '__root__'
     | '/'
@@ -271,12 +469,21 @@ export interface FileRouteTypes {
     | '/hosts'
     | '/listen'
     | '/login'
+    | '/markets'
     | '/merch'
+    | '/movies'
     | '/reset-password'
     | '/story'
     | '/subscribe'
+    | '/tech'
+    | '/admin/analytics'
     | '/admin/chat'
+    | '/admin/markets'
+    | '/admin/movies'
+    | '/admin/schedule'
+    | '/admin/tech'
     | '/chat/popout'
+    | '/comic/collection'
     | '/episodes/$slug'
     | '/podcast/$slug'
     | '/admin/'
@@ -284,9 +491,18 @@ export interface FileRouteTypes {
     | '/episodes/'
     | '/podcast/'
     | '/api/alerts/run'
+    | '/api/alerts/status'
+    | '/api/analytics/summary'
     | '/api/auth/$'
     | '/api/chat/presence'
     | '/api/chat/upload'
+    | '/api/markets/direct'
+    | '/api/markets/upload'
+    | '/api/media/upload'
+    | '/api/memorabilia/direct'
+    | '/api/memorabilia/upload'
+    | '/api/tech/upload'
+    | '/api/analytics/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -296,20 +512,33 @@ export interface RootRouteChildren {
   HostsRoute: typeof HostsRoute
   ListenRoute: typeof ListenRoute
   LoginRoute: typeof LoginRoute
+  MarketsRoute: typeof MarketsRoute
   MerchRoute: typeof MerchRoute
+  MoviesRoute: typeof MoviesRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   StoryRoute: typeof StoryRoute
   SubscribeRoute: typeof SubscribeRoute
+  TechRoute: typeof TechRoute
   ChatPopoutRoute: typeof ChatPopoutRoute
+  ComicCollectionRoute: typeof ComicCollectionRoute
   EpisodesSlugRoute: typeof EpisodesSlugRoute
   PodcastSlugRoute: typeof PodcastSlugRoute
   ChatIndexRoute: typeof ChatIndexRoute
   EpisodesIndexRoute: typeof EpisodesIndexRoute
   PodcastIndexRoute: typeof PodcastIndexRoute
   ApiAlertsRunRoute: typeof ApiAlertsRunRoute
+  ApiAlertsStatusRoute: typeof ApiAlertsStatusRoute
+  ApiAnalyticsSummaryRoute: typeof ApiAnalyticsSummaryRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiChatPresenceRoute: typeof ApiChatPresenceRoute
   ApiChatUploadRoute: typeof ApiChatUploadRoute
+  ApiMarketsDirectRoute: typeof ApiMarketsDirectRoute
+  ApiMarketsUploadRoute: typeof ApiMarketsUploadRoute
+  ApiMediaUploadRoute: typeof ApiMediaUploadRoute
+  ApiMemorabiliaDirectRoute: typeof ApiMemorabiliaDirectRoute
+  ApiMemorabiliaUploadRoute: typeof ApiMemorabiliaUploadRoute
+  ApiTechUploadRoute: typeof ApiTechUploadRoute
+  ApiAnalyticsIndexRoute: typeof ApiAnalyticsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -356,11 +585,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/markets': {
+      id: '/markets'
+      path: '/markets'
+      fullPath: '/markets'
+      preLoaderRoute: typeof MarketsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/merch': {
       id: '/merch'
       path: '/merch'
       fullPath: '/merch'
       preLoaderRoute: typeof MerchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/movies': {
+      id: '/movies'
+      path: '/movies'
+      fullPath: '/movies'
+      preLoaderRoute: typeof MoviesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -384,6 +627,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tech': {
+      id: '/tech'
+      path: '/tech'
+      fullPath: '/tech'
+      preLoaderRoute: typeof TechRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/': {
       id: '/admin/'
       path: '/'
@@ -391,11 +641,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/analytics': {
+      id: '/admin/analytics'
+      path: '/analytics'
+      fullPath: '/admin/analytics'
+      preLoaderRoute: typeof AdminAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/chat': {
       id: '/admin/chat'
       path: '/chat'
       fullPath: '/admin/chat'
       preLoaderRoute: typeof AdminChatRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/markets': {
+      id: '/admin/markets'
+      path: '/markets'
+      fullPath: '/admin/markets'
+      preLoaderRoute: typeof AdminMarketsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/movies': {
+      id: '/admin/movies'
+      path: '/movies'
+      fullPath: '/admin/movies'
+      preLoaderRoute: typeof AdminMoviesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/schedule': {
+      id: '/admin/schedule'
+      path: '/schedule'
+      fullPath: '/admin/schedule'
+      preLoaderRoute: typeof AdminScheduleRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/tech': {
+      id: '/admin/tech'
+      path: '/tech'
+      fullPath: '/admin/tech'
+      preLoaderRoute: typeof AdminTechRouteImport
       parentRoute: typeof AdminRoute
     }
     '/chat/': {
@@ -410,6 +695,13 @@ declare module '@tanstack/react-router' {
       path: '/chat/popout'
       fullPath: '/chat/popout'
       preLoaderRoute: typeof ChatPopoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comic/collection': {
+      id: '/comic/collection'
+      path: '/comic/collection'
+      fullPath: '/comic/collection'
+      preLoaderRoute: typeof ComicCollectionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/episodes/': {
@@ -447,6 +739,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAlertsRunRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/alerts/status': {
+      id: '/api/alerts/status'
+      path: '/api/alerts/status'
+      fullPath: '/api/alerts/status'
+      preLoaderRoute: typeof ApiAlertsStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/analytics/': {
+      id: '/api/analytics/'
+      path: '/api/analytics'
+      fullPath: '/api/analytics/'
+      preLoaderRoute: typeof ApiAnalyticsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/analytics/summary': {
+      id: '/api/analytics/summary'
+      path: '/api/analytics/summary'
+      fullPath: '/api/analytics/summary'
+      preLoaderRoute: typeof ApiAnalyticsSummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -468,16 +781,68 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/markets/direct': {
+      id: '/api/markets/direct'
+      path: '/api/markets/direct'
+      fullPath: '/api/markets/direct'
+      preLoaderRoute: typeof ApiMarketsDirectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/markets/upload': {
+      id: '/api/markets/upload'
+      path: '/api/markets/upload'
+      fullPath: '/api/markets/upload'
+      preLoaderRoute: typeof ApiMarketsUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/media/upload': {
+      id: '/api/media/upload'
+      path: '/api/media/upload'
+      fullPath: '/api/media/upload'
+      preLoaderRoute: typeof ApiMediaUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/memorabilia/direct': {
+      id: '/api/memorabilia/direct'
+      path: '/api/memorabilia/direct'
+      fullPath: '/api/memorabilia/direct'
+      preLoaderRoute: typeof ApiMemorabiliaDirectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/memorabilia/upload': {
+      id: '/api/memorabilia/upload'
+      path: '/api/memorabilia/upload'
+      fullPath: '/api/memorabilia/upload'
+      preLoaderRoute: typeof ApiMemorabiliaUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tech/upload': {
+      id: '/api/tech/upload'
+      path: '/api/tech/upload'
+      fullPath: '/api/tech/upload'
+      preLoaderRoute: typeof ApiTechUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AdminRouteChildren {
+  AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminChatRoute: typeof AdminChatRoute
+  AdminMarketsRoute: typeof AdminMarketsRoute
+  AdminMoviesRoute: typeof AdminMoviesRoute
+  AdminScheduleRoute: typeof AdminScheduleRoute
+  AdminTechRoute: typeof AdminTechRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminChatRoute: AdminChatRoute,
+  AdminMarketsRoute: AdminMarketsRoute,
+  AdminMoviesRoute: AdminMoviesRoute,
+  AdminScheduleRoute: AdminScheduleRoute,
+  AdminTechRoute: AdminTechRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
@@ -490,20 +855,33 @@ const rootRouteChildren: RootRouteChildren = {
   HostsRoute: HostsRoute,
   ListenRoute: ListenRoute,
   LoginRoute: LoginRoute,
+  MarketsRoute: MarketsRoute,
   MerchRoute: MerchRoute,
+  MoviesRoute: MoviesRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   StoryRoute: StoryRoute,
   SubscribeRoute: SubscribeRoute,
+  TechRoute: TechRoute,
   ChatPopoutRoute: ChatPopoutRoute,
+  ComicCollectionRoute: ComicCollectionRoute,
   EpisodesSlugRoute: EpisodesSlugRoute,
   PodcastSlugRoute: PodcastSlugRoute,
   ChatIndexRoute: ChatIndexRoute,
   EpisodesIndexRoute: EpisodesIndexRoute,
   PodcastIndexRoute: PodcastIndexRoute,
   ApiAlertsRunRoute: ApiAlertsRunRoute,
+  ApiAlertsStatusRoute: ApiAlertsStatusRoute,
+  ApiAnalyticsSummaryRoute: ApiAnalyticsSummaryRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiChatPresenceRoute: ApiChatPresenceRoute,
   ApiChatUploadRoute: ApiChatUploadRoute,
+  ApiMarketsDirectRoute: ApiMarketsDirectRoute,
+  ApiMarketsUploadRoute: ApiMarketsUploadRoute,
+  ApiMediaUploadRoute: ApiMediaUploadRoute,
+  ApiMemorabiliaDirectRoute: ApiMemorabiliaDirectRoute,
+  ApiMemorabiliaUploadRoute: ApiMemorabiliaUploadRoute,
+  ApiTechUploadRoute: ApiTechUploadRoute,
+  ApiAnalyticsIndexRoute: ApiAnalyticsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

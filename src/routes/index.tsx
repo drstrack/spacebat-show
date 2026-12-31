@@ -2,8 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { HostPortrait } from "@/components/host-portrait";
 import { LivePlayer } from "@/components/live-player";
 import { ScheduleChangeNotice } from "@/components/schedule-change-notice";
+import { TopicTiles } from "@/components/topic-tiles";
 import { Button } from "@/components/ui/button";
-import { beats, hosts, show } from "@/data/show";
+import { hosts, show } from "@/data/show";
+import { PODCAST_LIVE } from "@/lib/topic-tiles";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -30,7 +32,7 @@ function Home() {
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Button size="lg" asChild>
-                <Link to="/podcast" hash="live">
+                <Link to={PODCAST_LIVE.to} hash={PODCAST_LIVE.hash}>
                   The Podcast
                 </Link>
               </Button>
@@ -60,20 +62,7 @@ function Home() {
           </p>
         </div>
         <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {beats.map((b) => (
-            <Link
-              key={b.label}
-              to="/podcast"
-              className="panel group relative block aspect-[3/4] overflow-hidden"
-            >
-              <img
-                src={b.cover}
-                alt=""
-                className="h-full w-full object-cover transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-              />
-              <span className="caption-box absolute bottom-3 left-3">{b.label}</span>
-            </Link>
-          ))}
+          <TopicTiles />
         </div>
       </section>
 

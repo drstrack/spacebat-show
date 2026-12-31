@@ -1,5 +1,6 @@
 import { pendingMigrations } from "../../scripts/migration-plan.mjs";
 import { bindLibsql } from "./sql-bind";
+import { bootstrapSqliteSchema } from "./sqlite-migrate";
 import { pickTursoKeys } from "./turso-keys";
 
 /** Which database backend is active. */
@@ -54,6 +55,12 @@ export interface Sql {
    * separate connection that can observe a different time.
    */
   batch(statements: readonly SqlStatement[]): Promise<unknown[][]>;
+  /**
+   * Read and write on one connection. Turso opens a write transaction
+   * (BEGIN IMMEDIATE) so a second caller waits instead of interleaving.
+   * The callback must use the client it is given.
+   */
+  transaction<T>(run: (tx: Sql) => Promise<T>): Promise<T>;
 }
 
 /**
@@ -88,9 +95,10 @@ const identity = (v: string) => v;
 
 type Run = <T>(text: string, params: unknown[]) => Promise<T[]>;
 type Batch = (statements: readonly SqlStatement[]) => Promise<unknown[][]>;
+type Transaction = <T>(run: (tx: Sql) => Promise<T>) => Promise<T>;
 
 /** Wrap a query runner in the tagged-template + `.query()` `Sql` surface. */
-function toSql(run: Run, batch?: Batch): Sql {
+function toSql(run: Run, batch?: Batch, transaction?: Transaction): Sql {
   const sql = (async <T = Record<string, unknown>>(
     strings: TemplateStringsArray,
     ...values: unknown[]
@@ -110,6 +118,11 @@ function toSql(run: Run, batch?: Batch): Sql {
         out.push(await run(statement.text, statement.params ?? []));
       }
       return out;
+    });
+  sql.transaction =
+    transaction ??
+    (async () => {
+      throw new Error("This database client cannot run a write transaction.");
     });
   return sql;
 }
@@ -141,6 +154,24 @@ function createNeonSql(): Promise<Sql> {
           return out;
         } catch (err) {
           await client.query("rollback");
+          throw err;
+        } finally {
+          client.release();
+        }
+      },
+      async (fn) => {
+        const client = await pool.connect();
+        const tx = toSql(async <T>(text: string, params: unknown[]) => {
+          const res = await client.query(text, params);
+          return res.rows as T[];
+        });
+        try {
+          await client.query("begin");
+          const value = await fn(tx);
+          await client.query("commit");
+          return value;
+        } catch (err) {
+          await client.query("rollback").catch(() => undefined);
           throw err;
         } finally {
           client.release();
@@ -198,10 +229,9 @@ async function createPgliteSql(): Promise<Sql> {
       // statement can't leave a file half-applied but untracked.
       await pg.transaction(async (tx) => {
         await tx.exec(migrations[path]);
-        await tx.query(
-          "insert into _migrations (name) values ($1) on conflict (name) do nothing",
-          [name],
-        );
+        await tx.query("insert into _migrations (name) values ($1) on conflict (name) do nothing", [
+          name,
+        ]);
       });
     }
   };
@@ -226,60 +256,37 @@ async function createPgliteSql(): Promise<Sql> {
       });
       return out;
     },
+    (fn) =>
+      pg.transaction(async (tx) => {
+        const sql = toSql(async <T>(text: string, params: unknown[]) => {
+          const result = await tx.query<T>(text, params);
+          return result.rows;
+        });
+        return fn(sql);
+      }),
   );
 }
 
 let sqlPromise: Promise<Sql> | null = null;
 
-/** Postgres migration files also run on Turso, which is SQLite. */
-function toSqlite(sqlText: string): string {
-  return sqlText
-    .replace(/\btimestamptz\b/gi, "text")
-    .replace(/\bboolean\b/gi, "integer")
-    .replace(/\bbigserial\b/gi, "integer")
-    .replace(/\bdate\b/gi, "text")
-    .replace(/\bdefault\s+true\b/gi, "default 1")
-    .replace(/\bdefault\s+false\b/gi, "default 0")
-    .replace(/\bdefault\s+now\(\)/gi, "default (datetime('now'))")
-    .replace(/\bdefault\s+current_date\b/gi, "default (date('now'))")
-    .replace(/\bnow\(\)/gi, "datetime('now')");
-}
-
-function sqlStatements(sqlText: string): string[] {
-  return sqlText
-    .split(/;\s*(?:\r?\n|$)/)
-    .map((part) => part.trim())
-    .filter(
-      (part) =>
-        part && !part.split("\n").every((line) => !line.trim() || line.trim().startsWith("--")),
-    );
-}
-
 async function createTursoSql(): Promise<Sql> {
   if (!tursoConfig) throw new Error("Turso is not configured");
   const { createClient } = await import("@libsql/client");
   const client = createClient({ url: tursoConfig.url, authToken: tursoConfig.token });
-  await client.execute(
-    "create table if not exists _migrations (name text primary key, applied_at text not null default (datetime('now')))",
-  );
   const migrations = import.meta.glob("/migrations/*.sql", {
     query: "?raw",
     import: "default",
     eager: true,
   }) as Record<string, string>;
-  const doneRows = await client.execute("select name from _migrations");
-  const done = doneRows.rows.map((row) => String(row.name));
-  for (const { name, path } of pendingMigrations(Object.keys(migrations), done)) {
-    for (const statement of sqlStatements(toSqlite(migrations[path]))) {
-      await client.execute(statement);
-    }
-    // Two cold starts can both see the file as pending. The SQL is idempotent;
-    // the bookkeeping insert must not fail the second one with a unique error.
-    await client.execute({
-      sql: "insert or ignore into _migrations (name) values (?)",
-      args: [name],
-    });
-  }
+  // `_migrations` is written only after a file's statements succeed.
+  // A parse error leaves that file pending for the next boot.
+  await bootstrapSqliteSchema(
+    client,
+    pendingMigrations(Object.keys(migrations), []).flatMap(({ name, path }) => {
+      const sql = migrations[path];
+      return sql == null ? [] : [{ name, sql }];
+    }),
+  );
   return toSql(
     async <T>(text: string, params: unknown[]) => {
       const bound = bindLibsql(text, params);
@@ -298,6 +305,34 @@ async function createTursoSql(): Promise<Sql> {
         "write",
       );
       return results.map((result) => result.rows as unknown[]);
+    },
+    async (fn) => {
+      const tx = await client.transaction("write");
+      const sql = toSql(
+        async <T>(text: string, params: unknown[]) => {
+          const bound = bindLibsql(text, params);
+          const result = await tx.execute({ sql: bound.sql, args: bound.args });
+          return result.rows as unknown as T[];
+        },
+        async (statements) => {
+          if (statements.length === 0) return [];
+          const results = await tx.batch(
+            statements.map((statement) => {
+              const bound = bindLibsql(statement.text, statement.params ?? []);
+              return { sql: bound.sql, args: bound.args };
+            }),
+          );
+          return results.map((result) => result.rows as unknown[]);
+        },
+      );
+      try {
+        const value = await fn(sql);
+        await tx.commit();
+        return value;
+      } catch (err) {
+        await tx.rollback().catch(() => undefined);
+        throw err;
+      }
     },
   );
 }

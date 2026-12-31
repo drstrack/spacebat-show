@@ -1,6 +1,7 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { SCHEDULE_CHANGE_NOTICE, scheduleChangeVisible } from "@/lib/schedule-change";
+import { scheduleChangeNote, scheduleChangeVisible } from "@/lib/schedule-change";
+import type { ScheduleException } from "@/lib/schedule-exceptions";
 import { cn } from "@/lib/utils";
 
 const rootRoute = getRouteApi("__root__");
@@ -10,7 +11,7 @@ const STANDING_SHOW_TIME = "The SpaceBat Show is Live every Wednesday at 8:30pm 
 /**
  * Server and client share the root loader clock for the first paint, so the
  * notice cannot hydrate to a different sentence. After mount, the client clock
- * hides it at 2026-10-30 00:00 America/New_York.
+ * hides it at midnight America/New_York the day after the moved show.
  */
 function useScheduleNow(): number {
   const { scheduleNowMs } = rootRoute.useLoaderData();
@@ -26,9 +27,15 @@ function useScheduleNow(): number {
   return nowMs;
 }
 
+function useScheduleExceptions(): readonly ScheduleException[] {
+  const { scheduleExceptions } = rootRoute.useLoaderData();
+  return scheduleExceptions;
+}
+
 export function ScheduleChangeNotice({ className }: { className?: string }) {
   const nowMs = useScheduleNow();
-  if (!scheduleChangeVisible(nowMs)) return null;
+  const note = scheduleChangeNote(nowMs, useScheduleExceptions());
+  if (!note) return null;
 
   return (
     <aside
@@ -38,9 +45,7 @@ export function ScheduleChangeNotice({ className }: { className?: string }) {
         className,
       )}
     >
-      <p className="font-display text-lg leading-tight tracking-wide sm:text-2xl">
-        {SCHEDULE_CHANGE_NOTICE}
-      </p>
+      <p className="font-display text-lg leading-tight tracking-wide sm:text-2xl">{note}</p>
     </aside>
   );
 }
@@ -48,7 +53,7 @@ export function ScheduleChangeNotice({ className }: { className?: string }) {
 /** Standing weekly line. Hidden while this week's Thursday notice is up. */
 export function StandingShowTime({ className }: { className?: string }) {
   const nowMs = useScheduleNow();
-  if (scheduleChangeVisible(nowMs)) return null;
+  if (scheduleChangeVisible(nowMs, useScheduleExceptions())) return null;
   return (
     <p className={cn("text-base leading-relaxed text-muted", className)}>{STANDING_SHOW_TIME}</p>
   );

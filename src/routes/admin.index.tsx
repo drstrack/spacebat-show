@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { accountLabel, applyConfirmedRemoval, DELETED_ACCOUNT_LABEL } from "@/lib/account-delete";
 import { loadAnalytics, updateMember, type MemberLists } from "@/lib/account.functions";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/admin/")({
@@ -15,6 +17,7 @@ function AdminPage() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [pending, setPending] = useState<PendingAccountAction>(null);
 
   if (!stats) {
     return (
@@ -33,14 +36,16 @@ function AdminPage() {
     );
   }
 
-  async function run(id: string, work: () => Promise<unknown>) {
+  async function run(id: string, work: () => Promise<unknown>): Promise<boolean> {
     setError("");
     setBusy(id);
     try {
       await work();
       await router.invalidate();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "That didn’t save.");
+      return false;
     } finally {
       setBusy("");
     }
@@ -63,12 +68,49 @@ function AdminPage() {
         New accounts are listeners. They choose podcast alerts, the newsletter, and merch drops.
         spacebatshow@gmail.com stays the admin.
       </p>
-      <p className="mt-4">
+      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
         <Link
           to="/admin/chat"
           className="font-display text-2xl tracking-wide text-crimson hover:underline"
         >
           SpaceBat Chat
+        </Link>
+        <Link
+          to="/admin/movies"
+          className="font-display text-2xl tracking-wide text-crimson hover:underline"
+        >
+          Movies & TV
+        </Link>
+        <Link
+          to="/admin/tech"
+          className="font-display text-2xl tracking-wide text-crimson hover:underline"
+        >
+          Tech
+        </Link>
+        <Link
+          to="/admin/markets"
+          className="font-display text-2xl tracking-wide text-crimson hover:underline"
+        >
+          Markets
+        </Link>
+        <Link
+          to="/admin/schedule"
+          className="font-display text-2xl tracking-wide text-crimson hover:underline"
+        >
+          Show schedule
+        </Link>
+        <Link
+          to="/admin/analytics"
+          search={{ range: "7d" }}
+          className="font-display text-2xl tracking-wide text-crimson hover:underline"
+        >
+          Site analytics
+        </Link>
+        <Link
+          to="/comic/collection"
+          className="font-display text-2xl tracking-wide text-crimson hover:underline"
+        >
+          John's comic and movie collectibles
         </Link>
       </p>
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -157,32 +199,40 @@ function AdminPage() {
                       size="sm"
                       variant="secondary"
                       disabled={busy === person.userId}
-                      onClick={() =>
-                        run(person.userId, () =>
-                          updateMember({
-                            data: {
-                              userId: person.userId,
-                              role: person.role === "admin" ? "listener" : "admin",
-                            },
-                          }),
-                        )
-                      }
+                      onClick={() => {
+                        setError("");
+                        setPending({
+                          kind: "role",
+                          userId: person.userId,
+                          label: accountLabel(person.name, person.email),
+                          next: person.role === "admin" ? "listener" : "admin",
+                        });
+                      }}
                     >
                       {person.role === "admin" ? "Make listener" : "Make admin"}
                     </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy === person.userId}
-                      onClick={() =>
-                        run(person.userId, () =>
-                          updateMember({ data: { userId: person.userId, remove: true } }),
-                        )
-                      }
-                    >
-                      Remove
-                    </Button>
+                    {person.userId === stats.viewerId ? (
+                      <span className="text-sm text-muted">
+                        This is you. Delete it from the account page.
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy === person.userId}
+                        onClick={() => {
+                          setError("");
+                          setPending({
+                            kind: "remove",
+                            userId: person.userId,
+                            label: accountLabel(person.name, person.email),
+                          });
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
@@ -190,8 +240,55 @@ function AdminPage() {
           ))}
         </ul>
       </section>
+      <ConfirmDialog
+        open={pending != null}
+        description={pending ? pendingDescription(pending) : ""}
+        confirmLabel={pending ? pendingConfirmLabel(pending) : "Confirm"}
+        pendingLabel={pending?.kind === "remove" ? "Removing" : "Saving"}
+        pending={busy === pending?.userId}
+        error={pending ? error : ""}
+        onOpenChange={(open) => {
+          if (open || busy) return;
+          setPending(null);
+          setError("");
+        }}
+        onConfirm={() => {
+          const target = pending;
+          if (!target || busy) return;
+          const work =
+            target.kind === "remove"
+              ? () => updateMember({ data: { userId: target.userId, remove: true } })
+              : () =>
+                  updateMember({
+                    data: { userId: target.userId, role: target.next },
+                  });
+          void applyConfirmedRemoval("confirm", () => run(target.userId, work)).then((done) => {
+            if (done) setPending(null);
+          });
+        }}
+      />
     </div>
   );
+}
+
+type PendingAccountAction =
+  | { kind: "remove"; userId: string; label: string }
+  | { kind: "role"; userId: string; label: string; next: "admin" | "listener" }
+  | null;
+
+function pendingDescription(pending: Exclude<PendingAccountAction, null>): string {
+  if (pending.kind === "remove") {
+    return `Remove ${pending.label}? This deletes that account. Chat posts stay in the room, labeled ${DELETED_ACCOUNT_LABEL}.`;
+  }
+  if (pending.next === "admin") {
+    return `Make ${pending.label} an admin?`;
+  }
+  return `Make ${pending.label} a listener? They’ll lose admin access.`;
+}
+
+function pendingConfirmLabel(pending: Exclude<PendingAccountAction, null>): string {
+  if (pending.kind === "remove") return "Remove account";
+  return pending.next === "admin" ? "Make admin" : "Make listener";
 }
 
 function listsOf(

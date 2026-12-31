@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { EpisodeCard } from "@/components/episode-card";
+import { EpisodeShelf } from "@/components/episode-shelf";
 import { HostPortrait } from "@/components/host-portrait";
 import { LivePlayer } from "@/components/live-player";
 import { ScheduleChangeNotice, StandingShowTime } from "@/components/schedule-change-notice";
+import { TopicTiles } from "@/components/topic-tiles";
 import { Button } from "@/components/ui/button";
-import { beats, hosts } from "@/data/show";
+import { hosts } from "@/data/show";
+import { PODCAST_LISTEN } from "@/lib/topic-tiles";
 import { loadPublishedEpisodes } from "@/lib/podcast-feed.functions";
 
 export const Route = createFileRoute("/podcast/")({
@@ -29,46 +31,40 @@ function PodcastPage() {
 
       <div className="mt-10 space-y-4">
         <ScheduleChangeNotice />
-        <section id="live" className="panel overflow-hidden bg-surface md:grid md:grid-cols-2">
-          <div className="relative md:h-full">
+        <section id="live" className="panel scroll-mt-20 overflow-hidden bg-surface md:grid md:grid-cols-2">
+          <Link
+            to={PODCAST_LISTEN}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="relative block md:h-full"
+          >
             <img
               src="/images/cover-splash.webp"
-              alt="SpaceBat flying in orbit."
+              alt=""
               className="aspect-[2/1] w-full object-cover object-[center_30%] md:absolute md:inset-0 md:aspect-auto md:h-full md:border-r-4 md:border-ink"
             />
-          </div>
+          </Link>
           <div className="flex flex-col justify-center bg-paper p-6 sm:p-10">
             <span className="burst w-fit text-sm">Live</span>
             <h2 className="mt-4 font-display text-4xl tracking-wide">On the air</h2>
             <StandingShowTime className="mt-4" />
             <LivePlayer />
             <Button asChild className="mt-6 w-fit">
-              <Link to="/listen">Play Latest Episode</Link>
+              <Link to={PODCAST_LISTEN}>Play Latest Episode</Link>
             </Button>
           </div>
         </section>
       </div>
 
       <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {beats.map((b) => (
-          <figure key={b.label} className="panel relative aspect-[3/4] overflow-hidden">
-            <img src={b.cover} alt="" className="h-full w-full object-cover" />
-            <figcaption className="caption-box absolute bottom-3 left-3">
-              {b.label}
-            </figcaption>
-          </figure>
-        ))}
+        <TopicTiles />
       </div>
 
-      <section id="episodes" className="mt-14">
+      <section id="episodes" className="mt-14 scroll-mt-20">
         <span className="caption-box">The shelf</span>
         <h2 className="mt-4 font-display text-4xl tracking-wide">Episodes</h2>
         {episodes.length > 0 ? (
-          <div className="mt-6 grid gap-5">
-            {episodes.map((episode, i) => (
-              <EpisodeCard key={episode.slug} episode={episode} featured={i === 0} />
-            ))}
-          </div>
+          <EpisodeShelf episodes={episodes} />
         ) : (
           <p className="panel mt-6 bg-paper px-4 py-6 text-center font-display text-2xl tracking-wide text-ink">
             No Episodes posted yet

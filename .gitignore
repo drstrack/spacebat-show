@@ -1,10 +1,14 @@
 node_modules
+# Local PGLite memorabilia uploads. Preview and production use the chat blob store.
+public/memorabilia/uploads/
+public/tech/uploads/
 .output
 .vercel
 dist
 *.local
 .env
 .env.*
+!.env.example
 screenshots
 artifacts
 .grok/*

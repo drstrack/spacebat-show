@@ -1,9 +1,9 @@
-import { scheduleChangeVisible } from "../schedule-change.ts";
+import { scheduleChangeNote } from "../schedule-change.ts";
+import { scheduleExceptions, type ScheduleException } from "../schedule-exceptions.ts";
 
 const CREW = "spacebatshow@gmail.com";
 
 const WEDNESDAY_LINE = "The show is live Wednesdays at 8:30pm EST:";
-const THIS_WEEK_LINE = "This week only, the show is Thursday, Oct 29 at 8:30 PM ET.";
 
 function site() {
   return (process.env.BETTER_AUTH_URL?.trim() || "https://www.spacebatshow.net").replace(/\/$/, "");
@@ -26,9 +26,15 @@ async function send(key: string, from: string, message: Record<string, string>) 
   if (!response.ok) console.error("signup mail failed", response.status);
 }
 
-/** Welcome body. The Thursday sentence drops out on its own after the cutoff. */
-export function welcomeText(name: string, home: string, now: number | Date = new Date()): string {
-  const week = scheduleChangeVisible(now) ? `\n\n${THIS_WEEK_LINE}` : "";
+/** Welcome body. The one-week sentence drops out on its own after the cutoff. */
+export function welcomeText(
+  name: string,
+  home: string,
+  now: number | Date = new Date(),
+  exceptions: readonly ScheduleException[] = scheduleExceptions,
+): string {
+  const note = scheduleChangeNote(now, exceptions);
+  const week = note ? `\n\n${note}` : "";
   return (
     `${greeting(name)}` +
     `You're in. John and Dan are glad you made an account.\n\n` +
@@ -49,13 +55,20 @@ export async function notifyNewAccount(user: { email: string; name: string }) {
   const name = user.name?.trim() || "Listener";
   const email = user.email.trim();
   const home = site();
+  let exceptions: readonly ScheduleException[] = [];
+  try {
+    const { listScheduleExceptions } = await import("../schedule-overrides.server.ts");
+    exceptions = await listScheduleExceptions();
+  } catch {
+    exceptions = scheduleExceptions;
+  }
   try {
     await Promise.all([
       send(key, from, {
         to: email,
         reply_to: CREW,
         subject: "Welcome to the SpaceBat Show",
-        text: welcomeText(name, home),
+        text: welcomeText(name, home, new Date(), exceptions),
       }),
       send(key, from, {
         to: CREW,

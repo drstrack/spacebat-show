@@ -51,9 +51,9 @@ export function SiteFooter() {
             <span className="font-display text-2xl tracking-wide">SpaceBat</span>
           </div>
           <p className="max-w-xs text-sm leading-relaxed text-ink">
-            A podcast from John Mulligan and Daniel Strack, started from their
-            phone calls. Named for a bat who rode a shuttle into space — the
-            origin of a superhero they are still drawing.
+            A podcast from John Mulligan and Daniel Strack, started from their phone calls. Named
+            for a bat who rode a shuttle into space — the origin of a superhero they are still
+            drawing.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-8 text-sm md:col-span-2 md:grid-cols-3">
@@ -123,7 +123,12 @@ export function SiteFooter() {
             </a>
             <p className="pt-4 font-display text-base tracking-wide">The booth</p>
             <p className="text-ink/80">Comics · Movies · Tech</p>
-            <p className="text-ink/80">Politics · Markets</p>
+            <p className="text-ink/80">
+              Politics ·{" "}
+              <Link to="/markets" className="hover:text-crimson">
+                Markets
+              </Link>
+            </p>
           </div>
         </div>
       </div>

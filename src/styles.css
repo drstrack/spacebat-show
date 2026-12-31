@@ -38,8 +38,7 @@
 
   body {
     background-color: var(--color-bg);
-    background-image:
-      radial-gradient(circle, rgb(20 20 20 / 0.16) 0.7px, transparent 0.8px);
+    background-image: radial-gradient(circle, rgb(20 20 20 / 0.16) 0.7px, transparent 0.8px);
     background-size: 7px 7px;
     color: var(--color-fg);
     font-family: var(--font-sans);
@@ -111,6 +110,292 @@
     padding: 0.35rem 0.7rem;
     transform: rotate(-3deg);
     box-shadow: 3px 3px 0 0 var(--color-ink);
+  }
+  .comic-page {
+    /* Pack frames down the column, then across. A grid row would stretch a
+       short frame to its taller neighbor and leave paper under the caption. */
+    column-count: 1;
+    column-gap: 0.85rem;
+    border: 4px solid var(--color-ink);
+    background: var(--color-ivory);
+    box-shadow: 6px 6px 0 0 var(--color-ink);
+    padding: 0.85rem;
+  }
+  .comic-page > .comic-frame-link {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0 0 0.85rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+  }
+  .comic-page > .comic-frame-link:last-child {
+    margin-bottom: 0;
+  }
+  .comic-panel {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    flex-direction: column;
+    margin: 0;
+    overflow: hidden;
+    border: 6px solid var(--color-ink);
+    background: var(--color-paper);
+  }
+  .comic-frame-link {
+    display: contents;
+    color: inherit;
+    text-decoration: none;
+  }
+  .comic-page .comic-panel {
+    width: 100%;
+    height: auto;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .comic-frame-link:focus-visible .comic-panel {
+    outline: 3px solid var(--color-crimson);
+    outline-offset: 3px;
+  }
+  .comic-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(20 20 20 / 0.88);
+    padding: 1rem;
+  }
+  .comic-lightbox img {
+    max-width: min(100%, 100vw);
+    max-height: calc(100dvh - 2rem);
+    object-fit: contain;
+    border: 4px solid var(--color-ink);
+    background: var(--color-paper);
+  }
+  .comic-panel img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 70vh;
+    object-fit: contain;
+    object-position: center center;
+    background: var(--color-paper);
+  }
+  /* Collection only. A full-width box plus max-height letterboxes with cream
+     bars. The frame stays on the photo's own ratio, at the column width. */
+  .comic-page .comic-panel img {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+    background: transparent;
+  }
+  .comic-panel-splash img {
+    max-height: none;
+  }
+  .media-shot {
+    display: flex;
+    aspect-ratio: 2 / 3;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-paper);
+  }
+  .media-shot-logo {
+    background: var(--color-crimson);
+  }
+  .media-shot-title {
+    background: var(--color-caption);
+  }
+  .comic-panel img.media-shot-img {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+    background: transparent;
+  }
+  .media-title-card {
+    margin: 0;
+    padding: 1rem;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    color: var(--color-ink);
+  }
+  .media-year {
+    font-size: 0.85em;
+    letter-spacing: 0.02em;
+  }
+  .media-overview {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0.35rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--color-muted, #5c5346);
+  }
+  .media-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin: 0.35rem 0 0;
+    font-size: 0.75rem;
+  }
+  .media-extra {
+    color: var(--color-crimson);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .media-ratings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.75rem;
+    margin: 0.45rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    color: var(--color-ink);
+  }
+  .media-credit,
+  .media-guess {
+    margin: 0.45rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--color-muted, #5c5346);
+  }
+  .media-episodes {
+    margin: 0.25rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+  .media-episode {
+    color: var(--color-crimson);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .media-time {
+    color: var(--color-muted, #5c5346);
+  }
+  .comic-caption {
+    border-top: 4px solid var(--color-ink);
+    background: var(--color-caption);
+    color: var(--color-ink);
+    padding: 0.4rem 0.7rem;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    line-height: 1.15;
+    letter-spacing: 0.04em;
+  }
+  .comic-index {
+    margin-right: 0.4rem;
+    color: var(--color-crimson);
+  }
+  /* Markets charts. One column, full width. The frame hugs the picture's own
+     ratio. No fixed 2/3 or 16/9 box, and no paper fill inside the border. */
+  .markets-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: 100%;
+  }
+  .markets-frame-link {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+  .markets-frame {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+  }
+  .markets-frame img {
+    /* content-box so the 6px ink border sits outside the bitmap. */
+    box-sizing: content-box;
+    display: block;
+    width: calc(100% - 12px);
+    max-width: calc(100% - 12px);
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+    background: transparent;
+    border: 6px solid var(--color-ink);
+    box-shadow: 6px 6px 0 0 var(--color-ink);
+  }
+  .markets-frame-link:focus-visible .markets-frame img {
+    outline: 3px solid var(--color-crimson);
+    outline-offset: 3px;
+  }
+  .markets-meta {
+    margin-top: 0.75rem;
+  }
+  .markets-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+    line-height: 1.15;
+    letter-spacing: 0.03em;
+    color: var(--color-ink);
+  }
+  .markets-caption {
+    margin: 0.35rem 0 0;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: var(--color-muted);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .markets-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(20 20 20 / 0.88);
+    padding: 1rem;
+  }
+  .markets-lightbox img {
+    box-sizing: content-box;
+    width: auto;
+    height: auto;
+    max-width: min(calc(100% - 8px), calc(100vw - 2rem - 8px));
+    max-height: calc(100dvh - 2rem - 8px);
+    object-fit: contain;
+    border: 4px solid var(--color-ink);
+    background: transparent;
+  }
+}
+
+@media (min-width: 768px) {
+  .comic-page {
+    column-count: 2;
+    column-gap: 1rem;
+    padding: 1rem;
+  }
+  .comic-page > .comic-frame-link {
+    margin-bottom: 1rem;
+  }
+  .comic-page > .comic-frame-link:last-child {
+    margin-bottom: 0;
+  }
+  .comic-page > .comic-frame-splash {
+    column-span: all;
+    width: min(100%, 40rem);
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 
